@@ -3,7 +3,7 @@ import { initializeAuth, browserLocalPersistence, browserPopupRedirectResolver, 
 import { initializeFirestore, connectFirestoreEmulator, collection, doc, onSnapshot, getDoc, getDocs, setDoc, deleteField, query, where, limit, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { useEffect, useMemo, useState } from 'react';
 import { build } from './fund.js';
-import { firebaseConfig, NOTIFY_URL } from './config.js';
+import { firebaseConfig, CLIENT, NOTIFY_URL, SITE } from './config.js';
 
 const app = initializeApp(firebaseConfig), test = import.meta.env.MODE === 'test';
 const db = initializeFirestore(app, {}); // بلا تخزين محلي: قفل IndexedDB بين تبويبات Safari يعلّق الفتح
@@ -14,6 +14,21 @@ if (auth) auth.languageCode = 'ar';
 
 export const newId = () => doc(collection(db, 'x')).id;
 export const signIn = () => { const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return signInWithPopup(auth, p, browserPopupRedirectResolver); };
+// تطبيق الشاشة لا يفتح نوافذ منبثقة: ننتقل إلى Google في الصفحة نفسها ثم نعود ومعنا رمز مؤقت
+export const signInHere = () => {
+  const state = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+  localStorage.setItem('oauth', state);
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: CLIENT, redirect_uri: SITE, response_type: 'token', scope: 'openid email profile', prompt: 'select_account', hl: 'ar', state }));
+};
+export let backErr = '';
+const returned = (async () => {
+  const h = new URLSearchParams(location.hash.slice(1)); if (!auth || !h.has('state')) return;
+  history.replaceState(null, '', location.pathname);
+  let mine = null; try { mine = localStorage.getItem('oauth'); localStorage.removeItem('oauth'); } catch {}
+  if (!mine || h.get('state') !== mine) { backErr = 'state'; return; }
+  if (!h.get('access_token')) { backErr = h.get('error') === 'access_denied' ? '' : h.get('error') || 'token'; return; }
+  try { await signInWithCredential(auth, GoogleAuthProvider.credential(null, h.get('access_token'))); } catch (e) { console.error(e.code); backErr = e.code || 'net'; }
+})();
 // تطبيق الشاشة في الآيفون لا يشارك Safari الدخول: رمز Google قصير المدة ينقله عند الحاجة
 export const appCode = async () => { const p = new GoogleAuthProvider(); p.setCustomParameters({ login_hint: auth.currentUser.email }); return GoogleAuthProvider.credentialFromResult(await reauthenticateWithPopup(auth.currentUser, p, browserPopupRedirectResolver))?.idToken; };
 export const codeIn = t => signInWithCredential(auth, GoogleAuthProvider.credential(t.trim()));
@@ -95,7 +110,7 @@ const listen = (ref, ok, bad) => onSnapshot(ref, { includeMetadataChanges: true 
 const COLS = ['members', 'payments', 'entries', 'claims'];
 export function useFund() {
   const [user, setUser] = useState(undefined), [me, setMe] = useState(undefined), [access, setAccess] = useState(undefined), [data, setData] = useState({}), [err, setErr] = useState(''), [slow, setSlow] = useState(false);
-  useEffect(() => test ? setUser(fake ? { email: fake, displayName: '' } : null) : onAuthStateChanged(auth, setUser), []);
+  useEffect(() => test ? setUser(fake ? { email: fake, displayName: '' } : null) : (() => { let off, end; returned.then(() => { if (!end) off = onAuthStateChanged(auth, setUser); }); return () => { end = 1; off?.(); }; })(), []);
   const mail = user?.email?.toLowerCase();
   useEffect(() => { if (mail) return listen(doc(db, 'access', mail), s => setMe(s.exists() ? s.data() : null), e => { console.error(e); setMe(null); }); }, [mail]);
   const role = me && me.role, member = me && me.member;
