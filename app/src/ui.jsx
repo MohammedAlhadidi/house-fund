@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, Check, ChevronRight, ChevronLeft } from 'lucide-react';
-import { add, mn, now } from './fund.js';
+import { SIGN, add, mn, now } from './fund.js';
 
 export function Sheet({ title, onClose, children, wide }) {
   const r = useRef();
@@ -23,7 +23,7 @@ export const Bar = ({ v, of }) => <div className="bar"><i style={{ width: (of ? 
 export const MonthNav = ({ mo, set, from }) => <div className="mon"><button className="icon" aria-label="الشهر السابق" disabled={mo <= from} onClick={() => set(add(mo, -1))}><ChevronRight /></button><h2>{mn(mo)}</h2><button className="icon" aria-label="الشهر التالي" disabled={mo >= add(now(), 12)} onClick={() => set(add(mo, 1))}><ChevronLeft /></button></div>;
 export const Field = ({ label, hint, ...p }) => <label className="field"><span>{label}{hint && <small>{hint}</small>}</span>{p.children || <input {...p} />}</label>;
 export const Stepper = ({ v, set, max, text }) => <div className="stepper"><button type="button" aria-label="زيادة" disabled={v >= max} onClick={() => set(v + 1)}>+</button><output>{text}</output><button type="button" aria-label="إنقاص" disabled={v <= 1} onClick={() => set(v - 1)}>−</button></div>;
-export const Money = p => <Field inputMode="decimal" autoComplete="off" dir="ltr" {...p} />;
+export const Money = ({ label, hint, ...p }) => <Field label={label} hint={hint}><span className="money" dir="ltr"><i aria-hidden="true">{SIGN}</i><input inputMode="decimal" autoComplete="off" {...p} /></span></Field>;
 export const Months = ({ list, ...p }) => <Field label={p.label} hint={p.hint}><select name={p.name} defaultValue={p.defaultValue} onChange={p.onChange}>{list.map(m => <option key={m} value={m}>{mn(m)}</option>)}</select></Field>;
 // نموذج يمنع الإرسال المكرر ويعرض الخطأ في مكانه
 export function Form({ onSave, label, children, danger }) {

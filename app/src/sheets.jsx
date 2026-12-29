@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Plus, Users, MessageCircle, Copy, ChevronRight, ChevronLeft, Trash2, ImagePlus, ReceiptText, X } from 'lucide-react';
 import { Sheet, Form, Field, Money, Months, Avatar, Seg, Stepper } from './ui.jsx';
-import { add, amt, dn, key, max, messages, min, mn, mons, n, now, plain, range, rl, ymd } from './fund.js';
+import { add, amt, dn, key, max, messages, min, mn, mons, n, now, plain, range, rl, SIGN, ymd } from './fund.js';
 import { mailer, newId, readSlip, saveSlip, shrink, stamp, tell, write } from './db.js';
 
 export const MAIL = /^[^@\s,;<>"\/]+@[^@\s,;<>"\/]+\.[^@\s,;<>"\/]+$/;
@@ -38,7 +38,7 @@ export function PaySheet({ F, close, say, open, member, month, edit, claim }) {
   const list = range(min(max(F.cfg.start, m.from), first), max(add(now(), 12), first));
   const save = async f => {
     const amount = amt(f.get('amount')), at = f.get('at'), from = f.get('month') || first;
-    if (!amount) return 'اكتب المبلغ بالريال، مثل 5';
+    if (!amount) return 'اكتب المبلغ، مثل 5';
     if (edit) { await write([{ p: 'payments/' + key(id, edit.month), d: { member: id, month: edit.month, amount, at, ...(edit.rc && { rc: edit.rc }) } }]); close(); return say('حُفظ التعديل'); }
     const pre = []; for (let x = from; pre.length < cnt; x = add(x, 1)) if (!F.P.has(key(id, x))) pre.push(x);
     if (!claim && cnt === 1 && pre[0] !== from) return `مساهمة ${mn(from)} مسجلة من قبل.`;
@@ -72,17 +72,17 @@ export function BatchSheet({ F, mo, close, say }) {
 }
 export function EntrySheet({ kind, entry, close, say }) {
   const k = entry?.kind || kind, out = k === 'out';
-  const save = async f => { const amount = amt(f.get('amount')), title = f.get('title').trim(); if (!amount) return 'اكتب المبلغ بالريال، مثل 12.500'; if (!title) return 'اكتب وصفًا قصيرًا.';
+  const save = async f => { const amount = amt(f.get('amount')), title = f.get('title').trim(); if (!amount) return 'اكتب المبلغ، مثل 12.500'; if (!title) return 'اكتب وصفًا قصيرًا.';
     const id = entry?.id || newId(); await write([{ p: 'entries/' + id, d: { kind: k, title, amount, date: f.get('date'), note: f.get('note').trim() } }]); close(); if (!entry) tell({ k: 'entry', id }, 1); say(entry ? 'حُفظ التعديل' : (out ? 'سُجل المصروف: ' : 'سُجل الإيداع: ') + rl(amount), entry ? null : () => write([{ p: 'entries/' + id, x: 1 }])); };
   const del = async () => { const { id, ...d } = entry; await write([{ p: 'entries/' + id, x: 1 }]); close(); say('حُذفت الحركة', () => write([{ p: 'entries/' + id, d }])); };
   return <Sheet title={(entry ? 'تعديل ' : '') + (out ? 'مصروف' : 'إيداع إضافي')} onClose={close}><Form onSave={save} label="حفظ" danger={entry && <button type="button" className="btn ghost red" onClick={del}><Trash2 />حذف</button>}>
-    <Money label="المبلغ (ريال)" name="amount" defaultValue={plain(entry?.amount)} /><Field label="الوصف" name="title" maxLength={80} defaultValue={entry?.title} placeholder={out ? 'مثل: صيانة المكيف' : 'مثل: تبرع'} />
+    <Money label="المبلغ" name="amount" defaultValue={plain(entry?.amount)} /><Field label="الوصف" name="title" maxLength={80} defaultValue={entry?.title} placeholder={out ? 'مثل: صيانة المكيف' : 'مثل: تبرع'} />
     <Field label="التاريخ" type="date" name="date" required defaultValue={entry?.date || today()} min="2000-01-01" max={today()} /><Field label="ملاحظة" hint="اختياري" name="note" maxLength={140} defaultValue={entry?.note} /></Form></Sheet>;
 }
 // صفوف أسماء جديدة: تستخدمها الإضافة والإعداد الأول
 export function Rows({ count = 1 }) {
   const [c, setC] = useState(count);
-  return <><div className="people">{Array.from({ length: c }, (_, i) => <fieldset key={i}><legend>{n(i + 1)}</legend><input name="n" maxLength={40} placeholder="الاسم" aria-label={'اسم الفرد ' + (i + 1)} /><input name="e" type="email" dir="ltr" autoComplete="off" placeholder="name@gmail.com" aria-label={'بريد الفرد ' + (i + 1)} /><input name="v" inputMode="decimal" placeholder="دفع سابقًا (ريال)" aria-label={'ما دفعه الفرد سابقًا ' + (i + 1)} /><select name="r" aria-label={'صلاحية الفرد ' + (i + 1)}><option value="">عضو</option><option value="mgr">مدير</option></select></fieldset>)}</div><button type="button" className="btn ghost" onClick={() => setC(c + 1)}><Plus />اسم آخر</button></>;
+  return <><div className="people">{Array.from({ length: c }, (_, i) => <fieldset key={i}><legend>{n(i + 1)}</legend><input name="n" maxLength={40} placeholder="الاسم" aria-label={'اسم الفرد ' + (i + 1)} /><input name="e" type="email" dir="ltr" autoComplete="off" placeholder="name@gmail.com" aria-label={'بريد الفرد ' + (i + 1)} /><input name="v" inputMode="decimal" placeholder={'دفع سابقًا ' + SIGN} aria-label={'ما دفعه الفرد سابقًا ' + (i + 1)} /><select name="r" aria-label={'صلاحية الفرد ' + (i + 1)}><option value="">عضو</option><option value="mgr">مدير</option></select></fieldset>)}</div><button type="button" className="btn ghost" onClick={() => setC(c + 1)}><Plus />اسم آخر</button></>;
 }
 export function readRows(f, { M = [], list = [], from }) {
   const g = k => f.getAll(k).map(x => String(x).trim()), [N, E, V, R] = ['n', 'e', 'v', 'r'].map(g), names = new Set(M.map(m => m.name)), mails = new Set(list.map(a => a.id)), ops = [], sent = []; let acc = [...list], t = Date.now();

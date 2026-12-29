@@ -2,7 +2,11 @@
 const L = 'ar-OM-u-ca-gregory-nu-latn', p2 = x => String(x).padStart(2, '0');
 export const n = x => Number(x).toLocaleString('en-US');
 export const num = b => { b = Math.round(+b || 0); const s = (Math.abs(b) / 1000).toLocaleString('en-US', { minimumFractionDigits: b % 1000 ? 3 : 0 }); return b < 0 ? '\u2066−' + s + '\u2069' : s; };
-export const rl = b => num(b) + ' ريال';
+// رمز الريال الرسمي: يسار الرقم دائمًا وبينهما مسافة، حسب دليل البنك المركزي العماني. يرسمه خط صغير داخل التطبيق
+export const SIGN = '\u20C4';
+export const rl = (b, plus = '') => `\u2066${SIGN}\u00a0${plus}${num(b)}\u2069`;
+// الهواتف لا تعرف الرمز خارج التطبيق بعد، فتبقى الكلمة في الرسائل وقارئ الشاشة
+export const rt = b => num(b) + ' ريال';
 export const plain = b => b ? num(b).replace(/,/g, '') : '';
 export const ym = d => d.getFullYear() + '-' + p2(d.getMonth() + 1);
 export const ymd = d => ym(d) + '-' + p2(d.getDate());
@@ -62,10 +66,10 @@ export function build({ cfg, members, payments, entries, claims, access }) {
 
 export const messages = {
   remind: (F, mo) => { const { l, un, paid } = F.month(mo); return un.length
-    ? ['السلام عليكم ورحمة الله', `تذكير بمساهمة ${F.cfg.name} لشهر ${mn(mo)}: ${rl(F.cfg.amount)} من كل شخص.`, '', 'لم يدفع بعد:', ...un.map(m => { const a = F.owed(m, mo).length; return '• ' + m.name + (a ? ` (باقٍ عليه من قبل: ${mons(a)})` : ''); }), '', ...(paid.length ? [`دفع ${n(paid.length)} من ${n(l.length)}.`] : []), 'جزاكم الله خيرًا.'].join('\n')
-    : l.length ? `السلام عليكم ورحمة الله\nاكتملت مساهمات ${F.cfg.name} لشهر ${mn(mo)}. جزاكم الله خيرًا.\nرصيد الصندوق الآن: ${rl(F.bal)}` : 'لا يوجد أفراد مطلوب منهم الدفع في هذا الشهر.'; },
+    ? ['السلام عليكم ورحمة الله', `تذكير بمساهمة ${F.cfg.name} لشهر ${mn(mo)}: ${rt(F.cfg.amount)} من كل شخص.`, '', 'لم يدفع بعد:', ...un.map(m => { const a = F.owed(m, mo).length; return '• ' + m.name + (a ? ` (باقٍ عليه من قبل: ${mons(a)})` : ''); }), '', ...(paid.length ? [`دفع ${n(paid.length)} من ${n(l.length)}.`] : []), 'جزاكم الله خيرًا.'].join('\n')
+    : l.length ? `السلام عليكم ورحمة الله\nاكتملت مساهمات ${F.cfg.name} لشهر ${mn(mo)}. جزاكم الله خيرًا.\nرصيد الصندوق الآن: ${rt(F.bal)}` : 'لا يوجد أفراد مطلوب منهم الدفع في هذا الشهر.'; },
   report: (F, mo) => { const { l, un, paid } = F.month(mo), e = F.E.filter(x => x.date.slice(0, 7) === mo);
-    return [`${F.cfg.name}: كشف ${mn(mo)}`, '', ...(l.length ? [`دفع ${n(paid.length)} من ${n(l.length)}`] : ['لا مساهمات في هذا الشهر']), ...paid.map(m => '✓ ' + m.name), ...(un.length ? ['', 'لم يدفع بعد:', ...un.map(m => '• ' + m.name)] : []), ...(e.length ? ['', 'مصروفات وإيداعات الشهر:', ...e.map(x => `${x.title}: ${x.kind === 'in' ? '+' : '−'}${rl(x.amount)}`)] : []), '', `رصيد الصندوق الآن: ${rl(F.bal)}`].join('\n'); },
-  mremind: (F, _, m) => { const o = F.owed(m, add(now(), 1)); return o.length ? `السلام عليكم ${m.name}\nتذكير بمساهمة ${F.cfg.name}.\nالباقي: ${rl(o.length * F.cfg.amount)} عن ${o.map(x => mn(x)).join('، ')}.\nجزاك الله خيرًا.` : `السلام عليكم ${m.name}\nوصلت مساهماتك في ${F.cfg.name} ولا يوجد شيء باقٍ حتى الآن. جزاك الله خيرًا.`; },
-  mstat: (F, _, m) => { const o = F.owed(m, add(now(), 1)); return [`${F.cfg.name}: كشف حساب ${m.name}`, '', ...(m.prev ? ['مبلغ سابق: ' + rl(m.prev)] : []), ...F.paidBy(m.id).map(p => `${mn(p.month)}: ${rl(p.amount)}`), '', 'مجموع ما دفعه: ' + rl(F.total(m.id)), o.length ? `الباقي عليه: ${rl(o.length * F.cfg.amount)} (${o.map(x => mn(x)).join('، ')})` : 'لا يوجد عليه شيء باقٍ حتى الآن.'].join('\n'); },
+    return [`${F.cfg.name}: كشف ${mn(mo)}`, '', ...(l.length ? [`دفع ${n(paid.length)} من ${n(l.length)}`] : ['لا مساهمات في هذا الشهر']), ...paid.map(m => '✓ ' + m.name), ...(un.length ? ['', 'لم يدفع بعد:', ...un.map(m => '• ' + m.name)] : []), ...(e.length ? ['', 'مصروفات وإيداعات الشهر:', ...e.map(x => `${x.title}: ${x.kind === 'in' ? '+' : '−'}${rt(x.amount)}`)] : []), '', `رصيد الصندوق الآن: ${rt(F.bal)}`].join('\n'); },
+  mremind: (F, _, m) => { const o = F.owed(m, add(now(), 1)); return o.length ? `السلام عليكم ${m.name}\nتذكير بمساهمة ${F.cfg.name}.\nالباقي: ${rt(o.length * F.cfg.amount)} عن ${o.map(x => mn(x)).join('، ')}.\nجزاك الله خيرًا.` : `السلام عليكم ${m.name}\nوصلت مساهماتك في ${F.cfg.name} ولا يوجد شيء باقٍ حتى الآن. جزاك الله خيرًا.`; },
+  mstat: (F, _, m) => { const o = F.owed(m, add(now(), 1)); return [`${F.cfg.name}: كشف حساب ${m.name}`, '', ...(m.prev ? ['مبلغ سابق: ' + rt(m.prev)] : []), ...F.paidBy(m.id).map(p => `${mn(p.month)}: ${rt(p.amount)}`), '', 'مجموع ما دفعه: ' + rt(F.total(m.id)), o.length ? `الباقي عليه: ${rt(o.length * F.cfg.amount)} (${o.map(x => mn(x)).join('، ')})` : 'لا يوجد عليه شيء باقٍ حتى الآن.'].join('\n'); },
 };
