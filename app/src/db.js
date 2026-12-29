@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { initializeAuth, browserLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, reauthenticateWithPopup, signInWithCredential, signOut } from 'firebase/auth';
-import { initializeFirestore, connectFirestoreEmulator, collection, doc, onSnapshot, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { initializeFirestore, connectFirestoreEmulator, collection, doc, onSnapshot, getDoc, getDocs, setDoc, deleteField, query, where, limit, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { useEffect, useMemo, useState } from 'react';
 import { build } from './fund.js';
 import { firebaseConfig, NOTIFY_URL } from './config.js';
@@ -57,6 +57,38 @@ export async function disablePush() { const s = await sub(); if (s) { await mail
 export async function refresh() {
   try { if (Date.now() - localStorage.getItem('sync') < 432e5) return; const s = await pushOn() && await sub(); if (await mailer(s ? 'sub' : 'sync', s ? plainSub(s) : '')) localStorage.setItem('sync', Date.now()); } catch {}
 }
+
+/* صورة الإيصال: تُصغَّر في الهاتف وتُحفظ في قاعدة البيانات نفسها */
+export async function shrink(file) {
+  const u = URL.createObjectURL(file), i = new Image();
+  try {
+    await new Promise((ok, no) => { i.onload = ok; i.onerror = no; i.src = u; });
+    for (let side = 1500, q = 0.72; ; side *= 0.8, q -= 0.06) {
+      const k = Math.min(1, side / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height);
+      const s = c.toDataURL('image/jpeg', Math.max(0.4, q)); if (s.length < 240000 || side < 500) return s;
+    }
+  } finally { URL.revokeObjectURL(u); }
+}
+// تعيد معرّف الإيصال، أو فراغًا إن تعذر حفظه
+export async function saveSlip(member, img) {
+  const id = newId();
+  try { await Promise.race([setDoc(doc(db, 'receipts/' + id), { member, img, at: serverTimestamp() }), new Promise((_, no) => setTimeout(no, 20000, new Error('slow')))]); return id; } catch (e) { console.error('slip', e?.code || e?.message); return ''; }
+}
+// في فبراير من كل سنة تُحذف صور السنوات السابقة. شهر يناير مهلة لمراجعتها. الدفعات نفسها لا تُحذف
+export const slipLimit = (d = new Date()) => (d.getFullYear() - (d.getMonth() < 1 ? 1 : 0)) + '-01-01';
+export async function cleanSlips(F) {
+  const end = slipLimit(), old = [...F.P.values()].filter(p => p.rc && p.at < end).slice(0, 200), wait = new Set(F.C.map(c => c.rc)), b = writeBatch(db);
+  for (const p of old) b.update(doc(db, 'payments/' + p.member + '_' + p.month), { rc: deleteField() });
+  for (const id of new Set(old.map(p => p.rc))) if (!wait.has(id)) b.delete(doc(db, 'receipts/' + id));
+  if (old.length) await b.commit();
+  // صور بقيت بلا دفعة، مثل دفعة ألغاها المدير
+  try { if (localStorage.getItem('slips') === end) return; } catch {}
+  const used = new Set([...wait, ...[...F.P.values()].map(p => p.rc)]), s = await getDocs(query(collection(db, 'receipts'), where('at', '<', new Date(end + 'T00:00')), limit(20))), c = writeBatch(db); let n = 0;
+  s.docs.forEach(d => { if (!used.has(d.id)) { c.delete(d.ref); n++; } });
+  if (n) await c.commit(); if (s.size < 20) try { localStorage.setItem('slips', end); } catch {}
+}
+export const readSlip = async id => (await getDoc(doc(db, 'receipts/' + id))).data()?.img;
 
 // دون اتصال تعطي Firestore نتيجة فارغة مؤقتة، فلا نصدق الفراغ حتى يؤكده الخادم
 const listen = (ref, ok, bad) => onSnapshot(ref, { includeMetadataChanges: true }, s => { if (!(s.metadata.fromCache && (s.docs ? s.empty : !s.exists()))) ok(s); }, bad);

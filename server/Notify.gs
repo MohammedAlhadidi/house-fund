@@ -40,8 +40,8 @@ function notifyClaim_(token, id) {
   try { sync_(token); } catch (e) { console.error(e); }
   const who = m.name.stringValue, k = +c.count.integerValue, sum = rial_(k * c.amount.integerValue), note = c.note.stringValue;
   MailApp.sendEmail({ to: to.join(','), name: APP_NAME, subject: 'دفعة جديدة من ' + who + ': ' + sum,
-    body: 'سجّل ' + who + ' أنه دفع ' + sum + (k === 2 ? ' عن شهرين' : k > 2 ? ' عن ' + k + (k < 11 ? ' أشهر' : ' شهرًا') : '') + ' بتاريخ ' + c.at.stringValue + '.' + (note ? '\nملاحظة: ' + note : '') + '\n\nافتح الصندوق للتأكيد أو الرفض:\n' + SITE });
-  pushTo_(function (s) { return to.indexOf(s.mail) >= 0; }, function () { return { title: 'دفعة جديدة من ' + who, body: sum + '. افتح الصندوق للتأكيد أو الرفض.', tag: 'claim-' + id }; });
+    body: 'سجّل ' + who + ' أنه دفع ' + sum + (k === 2 ? ' عن شهرين' : k > 2 ? ' عن ' + k + (k < 11 ? ' أشهر' : ' شهرًا') : '') + ' بتاريخ ' + c.at.stringValue + '.' + (note ? '\nملاحظة: ' + note : '') + (c.rc ? '\nأرفق صورة الإيصال، وتراها داخل الصندوق.' : '') + '\n\nافتح الصندوق للتأكيد أو الرفض:\n' + SITE });
+  pushTo_(function (s) { return to.indexOf(s.mail) >= 0; }, function () { return { title: 'دفعة جديدة من ' + who, body: sum + (c.rc ? '، ومعها صورة الإيصال. ' : '. ') + 'افتح الصندوق للتأكيد أو الرفض.', tag: 'claim-' + id }; });
   return true;
 }
 function inviteMember_(token, mail) {

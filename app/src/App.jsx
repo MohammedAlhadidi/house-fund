@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { House, Users, ArrowDownUp, Settings, Plus, ArrowDownLeft, ArrowUpRight, Bell, FileText, Check, Clock, Wallet, LogOut, Share2, Search, CircleUserRound, ChevronRight, ChevronLeft } from 'lucide-react';
-import { useFund, refresh, signIn, leave, tell, write } from './db.js';
+import { House, Users, ArrowDownUp, Settings, Plus, ArrowDownLeft, ArrowUpRight, Bell, ReceiptText, FileText, Check, Clock, Wallet, LogOut, Share2, Search, CircleUserRound, ChevronRight, ChevronLeft } from 'lucide-react';
+import { useFund, cleanSlips, refresh, signIn, leave, tell, write } from './db.js';
 import { add, amt, dn, key, max, min, mn, mons, n, now, num, plain, range, rl, ymd } from './fund.js';
 import { APP } from './config.js';
 import { Avatar, Bar, Empty, Field, Form, Money, MonthNav, Months, Seg, Toast } from './ui.jsx';
 import { CodeLogin, HideButton, InstallCard, InstallSection, InstallSheet, NotifSection, Report, Skeleton, Trend, installed, useHidden } from './extra.jsx';
-import { AddMenu, BatchSheet, EditMember, EntrySheet, MembersSheet, MessageSheet, PaySheet, Profile, Rows, invite, payOps, readRows } from './sheets.jsx';
+import { AddMenu, BatchSheet, EditMember, EntrySheet, MembersSheet, MessageSheet, PaySheet, Profile, SlipSheet, Rows, invite, payOps, readRows } from './sheets.jsx';
 
 const Logo = () => <svg className="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 23 24 9l16 14M13 21v18h22V21" /><circle cx="24" cy="29" r="5" /></svg>;
 
@@ -24,9 +24,10 @@ function Setup({ say }) {
     <section className="card"><h2>أفراد العائلة</h2><p className="hint">يدخل كل فرد بحساب Gmail المكتوب هنا. أضف نفسك أيضًا إن كنت تساهم.</p><Rows count={3} /></section></Form></main>;
 }
 
-function Claims({ F, admin, me, act }) {
+function Claims({ F, admin, me, act, open }) {
   if (!F.C.length) return null;
   return <section className="card pending" id="claims"><div className="head"><h2><Clock />{admin ? 'بانتظار تأكيدك' : 'بانتظار تأكيد المدير'}</h2><span className="count">{F.C.length}</span></div><ul className="list">{F.C.map(c => { const m = F.mem(c.member), l = F.claimMonths(c); return <li key={c.id}><div className="row"><Avatar id={m.id} name={m.name} /><span><b>{m.name}</b><small>{l.length > 1 ? `${mn(l[0])} إلى ${mn(l.at(-1))}` : mn(l[0])}، دُفع {dn(c.at)}</small>{c.note && <small>{c.note}</small>}</span><strong>{rl(c.amount * c.count)}</strong></div>
+    {c.rc && (admin || c.member === me) && <button className="btn sm ghost see" onClick={() => open({ s: 'slip', rc: c.rc, title: 'إيصال ' + m.name })}><ReceiptText />عرض الإيصال</button>}
     {admin ? <div className="two"><button className="btn sm" onClick={() => act.confirm(c)}><Check />تأكيد</button><button className="btn sm ghost" onClick={() => act.drop(c, 'رُفضت الدفعة', 1)}>رفض</button></div> : c.member === me && <button className="btn sm ghost" onClick={() => act.drop(c, 'أُلغيت الدفعة')}>إلغاء دفعتي</button>}</li>; })}</ul></section>;
 }
 const Tx = ({ x, admin, open }) => { const I = x.v < 0 ? ArrowUpRight : x.t === 'pay' ? ArrowDownLeft : Plus, go = x.member ? () => open({ s: 'profile', id: x.member }) : x.entry && admin ? () => open({ s: 'entry', entry: x.entry }) : null;
@@ -44,7 +45,7 @@ function Home({ F, mo, admin, me, act, open, go, user, say }) {
     <div className="cols"><div>
       {mine && !mine.left && <section className="card mine"><span className={'av big ' + (wait ? '' : owe.length ? 'late' : 'ok')}>{wait ? <Clock /> : owe.length ? <Wallet /> : <Check />}</span><div><h2>{wait ? 'دفعتك بانتظار التأكيد' : owe.length ? `باقٍ عليك ${rl(owe.length * F.cfg.amount)}` : 'لا شيء باقٍ عليك'}</h2><p>{wait ? `${rl(wait.amount * wait.count)}، دُفع ${dn(wait.at)}` : owe.length ? owe.length < 4 ? owe.map(x => mn(x)).join('، ') : mons(owe.length) : `دفعت حتى الآن ${rl(F.total(me))}`}</p></div><button className="btn sm" onClick={() => open({ s: 'pay', claim: true, member: me })}>دفعت</button></section>}
       {admin && <nav className="quick" aria-label="إجراءات سريعة"><button onClick={() => open({ s: 'pay' })} disabled={!F.M.length}><i><ArrowDownLeft /></i>مساهمة</button><button onClick={() => open({ s: 'entry', kind: 'out' })}><i><ArrowUpRight /></i>مصروف</button><button onClick={() => open({ s: 'msg', kind: 'remind' })}><i><Bell /></i>تذكير</button><button onClick={() => open({ s: 'msg', kind: 'report' })}><i><FileText /></i>كشف</button></nav>}
-      <Claims {...{ F, admin, me, act }} /><InstallCard open={open} say={say} />
+      <Claims {...{ F, admin, me, act, open }} /><InstallCard open={open} say={say} />
       <section className="card">{l.length ? <><div className="head"><h2>تحصيل {mn(mo)}</h2><button className="link" onClick={() => go('people')}>التفاصيل</button></div><p className="big">{num(got)} <small>من {rl(exp)}</small></p><Bar v={got} of={exp} /><ul className="faces">{l.map(m => <li key={m.id}><button onClick={() => open({ s: 'profile', id: m.id })}><Avatar id={m.id} name={m.name} state={paid.includes(m) ? 'ok' : 'wait'} /><small>{m.name}</small></button></li>)}</ul>{un.length === 0 ? <p className="hint">اكتملت مساهمات هذا الشهر.</p> : admin && <button className="btn" onClick={() => open(un.length > 1 ? { s: 'batch' } : { s: 'pay', member: un[0].id, month: mo })}>تسجيل الدفعات</button>}</> : <NoMonth {...{ F, mo, admin, act, open }} />}</section>
       {g > 0 && <section className="card"><div className="head"><h2>{F.cfg.goalName || 'هدف الادخار'}</h2><strong className="good">{Math.max(0, Math.min(100, Math.floor(100 * F.bal / g)))}%</strong></div><Bar v={Math.max(0, F.bal)} of={g} /><p className="hint">{F.bal >= g ? 'اكتمل الهدف.' : `باقٍ ${rl(g - Math.max(0, F.bal))} من ${rl(g)}`}</p></section>}
     </div><div><section className="card"><div className="head"><h2>آخر الحركات</h2>{F.log.length > 6 && <button className="link" onClick={() => go('log')}>عرض الكل</button>}</div>{F.log.length ? <ul className="list">{F.log.slice(0, 6).map(x => <Tx key={x.id} {...{ x, admin, open }} />)}</ul> : <Empty icon={ArrowDownUp} title="لا توجد حركات بعد">أول مساهمة أو مصروف يظهر هنا.</Empty>}</section></div></div></main>;
@@ -87,6 +88,7 @@ export default function App() {
   const shell = x => <>{x}<Toast t={toast} clear={() => setToast(null)} /></>;
   useEffect(() => { const f = () => { setTab(at()); setSheet(null); }; addEventListener('popstate', f); return () => removeEventListener('popstate', f); }, []);
   useEffect(() => { if (F) refresh(); }, [!F]);
+  useEffect(() => { if (F && admin) cleanSlips(F).catch(e => console.warn('slips', e.code)); }, [!F, admin]);
   // اختصار «تسجيل دفعة» من أيقونة التطبيق
   useEffect(() => { if (!F || !new URLSearchParams(location.search).has('go')) return; history.replaceState(null, '', location.pathname); if (F.M.length && (admin || me)) setSheet(admin ? { s: 'pay' } : { s: 'pay', claim: true, member: me }); }, [!F, admin, me]);
   if (user === null) return shell(<Login />);
@@ -97,8 +99,8 @@ export default function App() {
   const first = F.M.map(m => m.from).sort()[0], mo = max(F.cfg.start, pick || max(now(), first || '')), close = () => setSheet(null), go = t => { if (t !== tab) { history.pushState(null, '', location.pathname + location.search + (t === 'home' ? '' : '#' + t)); setTab(t); } scrollTo(0, 0); };
   const act = {
     quick: (m, x) => safe(async () => { await write(payOps(m.id, [x], F.cfg.amount, ymd(new Date()))); tell({ k: 'paid', ids: [key(m.id, x)] }, 1); }, `سُجلت مساهمة ${m.name}: ${rl(F.cfg.amount)}`, () => write([{ p: 'payments/' + key(m.id, x), x: 1 }])),
-    confirm: c => { const l = F.claimMonths(c), { id, ...d } = c; safe(async () => { await write([...payOps(c.member, l, c.amount, c.at), { p: 'claims/' + id, x: 1 }]); tell({ k: 'paid', ids: l.map(x => key(c.member, x)) }); }, `أُكدت دفعة ${F.mem(c.member).name}: ${rl(c.amount * l.length)}`); },
-    drop: (c, t, no) => safe(async () => { await write([{ p: 'claims/' + c.id, x: 1 }]); if (no) tell({ k: 'reject', id: c.id, member: c.member }); }, t),
+    confirm: c => { const l = F.claimMonths(c), { id, ...d } = c; safe(async () => { await write([...payOps(c.member, l, c.amount, c.at, c.rc), { p: 'claims/' + id, x: 1 }]); tell({ k: 'paid', ids: l.map(x => key(c.member, x)) }); }, `أُكدت دفعة ${F.mem(c.member).name}: ${rl(c.amount * l.length)}`); },
+    drop: (c, t, no) => safe(async () => { await write([{ p: 'claims/' + c.id, x: 1 }, ...(c.rc ? [{ p: 'receipts/' + c.rc, x: 1 }] : [])]); if (no) tell({ k: 'reject', id: c.id, member: c.member }); }, t),
     early: (x, f) => { const l = F.M.filter(m => m.from === f && !m.left), w = from => write(l.map(m => ({ p: 'members/' + m.id, m: 1, d: { from } }))); setMo(x); safe(() => w(x), 'تبدأ المساهمات من ' + mn(x), () => w(f)); },
   };
   const P = { F, mo, setMo, admin, me, act, open: setSheet, go, say, user, close, list: access }, k = sheet && sheet.s, tabs = [['home', 'الرئيسية', House], ['people', 'الأفراد', Users], ['log', 'الحركات', ArrowDownUp], ['set', admin ? 'الإعدادات' : 'حسابي', admin ? Settings : CircleUserRound]];
@@ -106,5 +108,5 @@ export default function App() {
   const plus = (admin || me) && <button className="plus" aria-label={admin ? 'تسجيل حركة جديدة' : 'دفعت مساهمتي'} onClick={() => setSheet(admin ? { s: 'add' } : { s: 'pay', claim: true, member: me })}><Plus /><span>{admin ? 'تسجيل حركة' : 'دفعت مساهمتي'}</span></button>;
   return shell(<div className="app"><aside><div className="brand"><Logo /><b>{APP}</b></div><nav aria-label="التنقل">{tabs.slice(0, 2).map(T)}{plus}{tabs.slice(2).map(T)}</nav></aside>
     {tab === 'home' ? <Home {...P} /> : tab === 'people' ? <People {...P} /> : tab === 'log' ? <Log {...P} /> : <Account {...P} />}
-    {k === 'install' && <InstallSheet {...P} />}{k === 'add' && <AddMenu {...P} />}{k === 'pay' && F.M.length > 0 && <PaySheet key={JSON.stringify(sheet)} {...P} {...sheet} />}{k === 'batch' && <BatchSheet {...P} />}{k === 'entry' && <EntrySheet {...P} {...sheet} />}{k === 'members' && <MembersSheet {...P} />}{k === 'edit' && F.mem(sheet.id) && <EditMember {...P} id={sheet.id} />}{k === 'profile' && F.mem(sheet.id) && <Profile {...P} id={sheet.id} />}{k === 'msg' && <MessageSheet {...P} {...sheet} />}</div>);
+    {k === 'slip' && <SlipSheet {...P} {...sheet} />}{k === 'install' && <InstallSheet {...P} />}{k === 'add' && <AddMenu {...P} />}{k === 'pay' && F.M.length > 0 && <PaySheet key={JSON.stringify(sheet)} {...P} {...sheet} />}{k === 'batch' && <BatchSheet {...P} />}{k === 'entry' && <EntrySheet {...P} {...sheet} />}{k === 'members' && <MembersSheet {...P} />}{k === 'edit' && F.mem(sheet.id) && <EditMember {...P} id={sheet.id} />}{k === 'profile' && F.mem(sheet.id) && <Profile {...P} id={sheet.id} />}{k === 'msg' && <MessageSheet {...P} {...sheet} />}</div>);
 }
