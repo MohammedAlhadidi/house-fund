@@ -4,7 +4,7 @@ import { useFund, backErr, cleanSlips, refresh, signIn, signInHere, leave, tell,
 import { add, amt, dn, key, max, min, mn, mons, n, now, num, plain, range, rl, ymd } from './fund.js';
 import { APP } from './config.js';
 import { Avatar, Bar, Empty, Field, Form, Money, MonthNav, Months, Seg, Toast } from './ui.jsx';
-import { CodeLogin, HideButton, InstallCard, InstallSection, InstallSheet, NotifSection, Report, Skeleton, Trend, installed, useHidden } from './extra.jsx';
+import { CodeLogin, HideButton, InstallCard, InstallSection, InstallSheet, NotifSection, ThemeSection, Report, Skeleton, Trend, installed, useHidden } from './extra.jsx';
 import { AddMenu, BatchSheet, EditMember, EntrySheet, MembersSheet, MessageSheet, PaySheet, Profile, SlipSheet, Rows, invite, payOps, readRows } from './sheets.jsx';
 
 const Logo = () => <svg className="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 23 24 9l16 14M13 21v18h22V21" /><circle cx="24" cy="29" r="5" /></svg>;
@@ -77,7 +77,7 @@ function Account({ F, user, admin, say, open }) {
   return <main className="page narrow"><header className="top"><h1>{admin ? 'الإعدادات' : 'حسابي'}</h1></header>
     {admin && <section className="card"><h2>الصندوق</h2><Form key={JSON.stringify(c)} onSave={save} label="حفظ"><Field label="اسم الصندوق" name="name" maxLength={40} defaultValue={c.name} /><div className="two"><Money label="المساهمة الشهرية" name="amount" defaultValue={plain(c.amount)} /><Months label="أول شهر" name="start" list={range(min(c.start, add(now(), -24)), max(c.start, add(now(), 12)))} defaultValue={c.start} /></div><Money label="مبلغ سابق عام" hint="لا يشمل المكتوب عند الأفراد" name="opening" defaultValue={plain(c.opening)} /><div className="two"><Field label="هدف الادخار" hint="اختياري" name="goalName" maxLength={40} placeholder="مثل: رحلة" defaultValue={c.goalName} /><Money label="مبلغ الهدف" name="goal" defaultValue={plain(c.goal)} /></div></Form></section>}
     {admin && <section className="card"><h2>دخول العائلة</h2><p className="hint">يفتح كل فرد الرابط ويدخل بحساب Gmail المكتوب عند اسمه. تضيف البريد من صفحة الأفراد. من صلاحيته «مدير» يسجل ويؤكد ويعدّل.</p><a className="btn" target="_blank" rel="noopener" href={'https://wa.me/?text=' + encodeURIComponent(`${c.name}: افتح الرابط وادخل بحساب Gmail المسجل لك\n${url}`)}><Share2 />إرسال الرابط في واتساب</a></section>}
-    <NotifSection admin={admin} open={open} say={say} /><InstallSection open={open} say={say} />
+    <ThemeSection /><NotifSection admin={admin} open={open} say={say} /><InstallSection open={open} say={say} />
     <section className="card"><div className="who"><span className="av big"><CircleUserRound /></span><div><h3>{user.displayName || 'حسابك'}</h3><p dir="ltr">{user.email}</p></div></div><button className="btn ghost" onClick={leave}><LogOut />تسجيل الخروج</button></section></main>;
 }
 

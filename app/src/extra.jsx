@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Copy, Download, Ellipsis, Share, SquarePlus, Check, Printer, Smartphone, X, MessageCircle, Eye, EyeOff, KeyRound, BellRing, BellOff } from 'lucide-react';
 import { add, max, min, mn, now, num, range, rl } from './fund.js';
-import { Avatar, Sheet } from './ui.jsx';
+import { Avatar, Seg, Sheet } from './ui.jsx';
 import { appCode, canPush, codeIn, disablePush, enablePush, pushOn } from './db.js';
 
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
@@ -52,6 +52,10 @@ export function CodeLogin() {
   return <div className="code"><p>افتح الصندوق في Safari، ثم الإعدادات أو حسابي، وأنشئ رمز دخول وانسخه.</p><input dir="ltr" value={t} onChange={e => { setT(e.target.value); if (e.target.value.length > 300) go(e.target.value); }} placeholder="الصق الرمز هنا" aria-label="رمز الدخول" autoComplete="off" />{err && <p className="err" role="alert">{err}</p>}</div>;
 }
 
+export function ThemeSection() {
+  const [t, set] = useState(() => store.get('theme') || '');
+  return <section className="card"><h2>المظهر</h2><Seg label="المظهر" value={t} set={v => { set(v); store.set('theme', v); if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme; }} items={[['', 'تلقائي'], ['light', 'نهاري'], ['dark', 'ليلي']]} /><p className="hint">{t ? 'يبقى هكذا على هذا الهاتف.' : 'يتبع إعداد هاتفك.'}</p></section>;
+}
 export const useHidden = () => { const [h, set] = useState(() => store.get('hide') === '1'); return [h, () => { store.set('hide', h ? '0' : '1'); set(!h); }]; };
 export const HideButton = ({ h, flip }) => <button className="icon" aria-label={h ? 'إظهار المبالغ' : 'إخفاء المبالغ'} onClick={flip}>{h ? <EyeOff /> : <Eye />}</button>;
 
