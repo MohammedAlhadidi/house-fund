@@ -18,6 +18,10 @@ export const add = (m, k) => { const d = md(m); d.setMonth(d.getMonth() + k); re
 export const max = (a, b) => a > b ? a : b, min = (a, b) => a < b ? a : b;
 export const mn = (m, y = true) => md(m).toLocaleDateString(L, y ? { month: 'long', year: 'numeric' } : { month: 'long' });
 export const dn = s => new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)).toLocaleDateString(L, { day: 'numeric', month: 'long', ...(s.slice(0, 4) !== now().slice(0, 4) && { year: 'numeric' }) });
+// منذ متى دخل الفرد آخر مرة، بعدد الأيام لا الساعات
+export const days = t => Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5);
+export const ago = t => { const k = days(t); return k < 1 ? 'اليوم' : k === 1 ? 'أمس' : k === 2 ? 'قبل يومين' : k <= 30 ? `قبل ${n(k)} ${k < 11 ? 'أيام' : 'يومًا'}` : dn(ymd(new Date(t))); };
+export const clock = t => new Date(t).toLocaleTimeString(L, { hour: 'numeric', minute: '2-digit' });
 export const mons = k => k === 1 ? 'شهر واحد' : k === 2 ? 'شهران' : n(k) + (k < 11 ? ' أشهر' : ' شهرًا');
 export const range = (a, b) => { const r = []; for (let x = a; x <= b; x = add(x, 1)) r.push(x); return r; };
 // يقبل الأرقام العربية واللاتينية، ويعيد البيسات أو null
@@ -29,9 +33,9 @@ export const amt = s => {
 const sum = (a, f) => a.reduce((s, x) => s + (+f(x) || 0), 0);
 export const key = (m, mo) => m + '_' + mo;
 
-export function build({ cfg, members, payments, entries, claims, access }) {
+export function build({ cfg, members, payments, entries, claims, access, seen }) {
   const mail = new Map((access || []).map(a => [a.member, a]));
-  const M = [...members].sort((a, b) => a.order - b.order).map(m => ({ ...m, email: mail.get(m.id)?.id || '', role: mail.get(m.id)?.role || '' }));
+  const M = [...members].sort((a, b) => a.order - b.order).map(m => ({ ...m, email: mail.get(m.id)?.id || '', role: mail.get(m.id)?.role || '', seen: seen?.[m.id] || 0 }));
   const P = new Map(payments.map(p => [key(p.member, p.month), p])), mem = i => M.find(m => m.id === i);
   const due = (m, mo) => mo >= cfg.start && mo >= m.from && (!m.left || mo < m.left);
   const inMonth = mo => M.filter(m => due(m, mo) || P.has(key(m.id, mo)));
@@ -63,7 +67,7 @@ export function build({ cfg, members, payments, entries, claims, access }) {
       M.filter(m => m.prev).map(m => ({ id: 'prev' + m.id, t: 'pay', member: m.id, d: '', b: m.name, s: 'مبلغ سابق', v: m.prev })));
   // حسب تاريخ الدفع: ما دخل وما صُرف في كل شهر والرصيد في نهايته
   const series = l => l.map(m => { const x = log.filter(e => e.d.slice(0, 7) === m); return { m, in: sum(x, e => Math.max(0, e.v)), out: sum(x, e => Math.max(0, -e.v)), bal: sum(log.filter(e => e.d.slice(0, 7) <= m), e => e.v) }; });
-  return { series, cfg, M, P, C, E: entries, mem, due, inMonth, owed, paidBy, before, tin, tout, bal: tin - tout, claimMonths, waiting, firstDue, month, log, total: i => sum(paidBy(i), p => p.amount) + (mem(i)?.prev || 0) };
+  return { knowsSeen: !!seen, series, cfg, M, P, C, E: entries, mem, due, inMonth, owed, paidBy, before, tin, tout, bal: tin - tout, claimMonths, waiting, firstDue, month, log, total: i => sum(paidBy(i), p => p.amount) + (mem(i)?.prev || 0) };
 }
 
 export const messages = {

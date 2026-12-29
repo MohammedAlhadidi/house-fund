@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Plus, Users, MessageCircle, Copy, ChevronRight, ChevronLeft, Trash2, ImagePlus, ReceiptText, X } from 'lucide-react';
 import { arabic, Sheet, Form, Field, Money, Months, Avatar, Seg, Stepper } from './ui.jsx';
-import { add, amt, ar, dn, key, max, messages, min, mn, mons, n, now, plain, range, rl, SIGN, ymd } from './fund.js';
+import { add, ago, amt, clock, ar, dn, key, max, messages, min, mn, mons, n, now, plain, range, rl, SIGN, ymd } from './fund.js';
 import { mailer, newId, readSlip, saveSlip, shrink, stamp, tell, write } from './db.js';
 
 export const MAIL = /^[^@\s,;<>"\/]+@[^@\s,;<>"\/]+\.[^@\s,;<>"\/]+$/;
@@ -103,7 +103,7 @@ export function MembersSheet({ F, list, close, say }) {
   return <Sheet title="إضافة أفراد" onClose={close}><Form onSave={save} label="حفظ"><p className="hint">يدخل كل فرد بحساب Gmail المكتوب هنا. البريد والمبلغ السابق يمكن إضافتهما لاحقًا.</p><Rows /><Months label="يدفعون ابتداءً من" name="from" list={range(F.cfg.start, add(max(now(), F.cfg.start), 12))} defaultValue={max(now(), F.cfg.start)} /></Form></Sheet>;
 }
 export function EditMember({ F, id, list, close, say }) {
-  const m = F.mem(id), has = m.prev > 0 || F.paidBy(id).length > 0, { email, role, id: _, ...old } = m, me = 'members/' + id;
+  const m = F.mem(id), has = m.prev > 0 || F.paidBy(id).length > 0, { email, role, id: _, seen: __, ...old } = m, me = 'members/' + id;
   const save = async f => { const name = f.get('name').trim(), e = f.get('email').trim().toLowerCase(), r = f.get('role'), prev = f.get('prev').trim() ? amt(f.get('prev')) : 0;
     if (!name) return 'اكتب الاسم.'; if (prev === null) return 'المبلغ السابق غير صحيح.'; if (e && !MAIL.test(e)) return 'البريد غير صحيح.'; if (r && !e) return 'المدير يحتاج إلى بريد حتى يدخل.'; if (list.some(a => a.id === e && a.member !== id)) return 'هذا البريد مسجل لفرد آخر.';
     await write([{ p: me, d: { ...old, name, prev, from: f.get('from') } }, ...access(list, id, e, r)]); close(); say('حُفظت البيانات'); if (e && e !== email) invite([e], say); };
@@ -118,7 +118,7 @@ export function EditMember({ F, id, list, close, say }) {
 export function Profile({ F, id, me, admin, open, close }) {
   const m = F.mem(id), y0 = +min(F.cfg.start, F.paidBy(id)[0]?.month || F.cfg.start).slice(0, 4), [y, setY] = useState(Math.max(y0, +now().slice(0, 4)));
   if (!m) return null; const o = F.owed(m, add(now(), 1));
-  return <Sheet title="سجل الفرد" onClose={close}><div className="who"><Avatar id={m.id} name={m.name} big /><div><h3>{m.name}</h3><p>{m.left ? 'انسحب من ' + mn(m.left) : 'مشارك منذ ' + mn(max(m.from, F.cfg.start))}{m.role && '، مدير'}</p>{admin && <p dir="auto">{m.email || 'لم يُضف بريده بعد'}</p>}</div></div>
+  return <Sheet title="سجل الفرد" onClose={close}><div className="who"><Avatar id={m.id} name={m.name} big /><div><h3>{m.name}</h3><p>{m.left ? 'انسحب من ' + mn(m.left) : 'مشارك منذ ' + mn(max(m.from, F.cfg.start))}{m.role && '، مدير'}</p>{admin && <p dir="auto">{m.email || 'لم يُضف بريده بعد'}</p>}{F.knowsSeen && <p>{m.seen ? `آخر دخول: ${ago(m.seen)}، ${clock(m.seen)}` : 'لم يدخل التطبيق بعد'}</p>}</div></div>
     <dl className="stats"><div><dt>مجموع ما دفعه</dt><dd>{rl(F.total(id))}</dd></div><div><dt>باقٍ عليه</dt><dd className={o.length ? 'late' : 'good'}>{o.length ? rl(o.length * F.cfg.amount) : 'لا شيء'}</dd></div></dl>
     <div className="mon"><button className="icon" aria-label="السنة السابقة" disabled={y <= y0} onClick={() => setY(y - 1)}><ChevronRight /></button><h2>{ar(y)}</h2><button className="icon" aria-label="السنة التالية" disabled={y >= +add(now(), 12).slice(0, 4)} onClick={() => setY(y + 1)}><ChevronLeft /></button></div>
     <div className="cells">{range(y + '-01', y + '-12').map(mo => { const p = F.P.get(key(id, mo)), d = F.due(m, mo), late = d && mo <= now(), see = !admin && id === me && p?.rc; return <button key={mo} className={p ? 'ok' : late ? 'late' : ''} disabled={!see && (!admin || !(p || d))} onClick={() => open(see ? { s: 'slip', rc: p.rc, title: 'إيصال ' + mn(mo) } : { s: 'pay', ...(p ? { edit: p } : { member: id, month: mo }) })}>{mn(mo, false)}<small>{p?.rc && (admin || id === me) && <ReceiptText className="mini" />}{p ? rl(p.amount) : late ? 'لم يدفع' : d ? 'قادم' : '—'}</small></button>; })}</div>

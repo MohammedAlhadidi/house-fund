@@ -108,7 +108,7 @@ export const readSlip = async id => (await getDoc(doc(db, 'receipts/' + id))).da
 const listen = (ref, ok, bad) => onSnapshot(ref, { includeMetadataChanges: true }, s => { if (!(s.metadata.fromCache && (s.docs ? s.empty : !s.exists()))) ok(s); }, bad);
 const COLS = ['members', 'payments', 'entries', 'claims'];
 export function useFund() {
-  const [user, setUser] = useState(undefined), [me, setMe] = useState(undefined), [access, setAccess] = useState(undefined), [data, setData] = useState({}), [err, setErr] = useState(''), [slow, setSlow] = useState(false);
+  const [user, setUser] = useState(undefined), [me, setMe] = useState(undefined), [access, setAccess] = useState(undefined), [data, setData] = useState({}), [err, setErr] = useState(''), [slow, setSlow] = useState(false), [seen, setSeen] = useState(null);
   useEffect(() => test ? setUser(fake ? { email: fake, displayName: '' } : null) : (() => { let off, end; returned.then(() => { if (!end) off = onAuthStateChanged(auth, setUser); }); return () => { end = 1; off?.(); }; })(), []);
   const mail = user?.email?.toLowerCase();
   useEffect(() => { if (mail) return listen(doc(db, 'access', mail), s => setMe(s.exists() ? s.data() : null), e => { console.error(e); setMe(null); }); }, [mail]);
@@ -123,10 +123,18 @@ export function useFund() {
       ...COLS.map(c => listen(collection(db, c), s => put(c, s.docs.map(d => ({ ...d.data(), id: d.id }))), bad))];
     return () => off.forEach(f => f());
   }, [mail, me === undefined, role, member]);
+  // آخر دخول: يكتبه كل فرد عن نفسه مرة كل عشر دقائق على الأكثر، ويقرؤه المدير فقط
+  useEffect(() => {
+    if (!member) return;
+    const mark = () => { try { if (document.visibilityState !== 'visible' || Date.now() - localStorage.getItem('seen-' + member) < 6e5) return; localStorage.setItem('seen-' + member, Date.now()); } catch {} setDoc(doc(db, 'seen', member), { at: serverTimestamp() }).catch(() => { try { localStorage.removeItem('seen-' + member); } catch {} }); };
+    mark(); document.addEventListener('visibilitychange', mark); return () => document.removeEventListener('visibilitychange', mark);
+  }, [member]);
+  const boss = Array.isArray(access);
+  useEffect(() => { if (boss) return listen(collection(db, 'seen'), s => setSeen(Object.fromEntries(s.docs.map(d => [d.id, d.data({ serverTimestamps: 'estimate' }).at?.toMillis() || 0]))), () => setSeen(null)); setSeen(null); }, [boss, mail]);
   const loaded = access !== undefined && data.cfg !== undefined && COLS.every(c => data[c]);
   // إن طال الفتح نعرض أين توقف بدل شاشة انتظار بلا نهاية
   const step = user === undefined ? 'auth' : !user ? '' : me === undefined ? 'account' : !loaded ? 'data' : '';
   useEffect(() => { setSlow(false); if (step) { const t = setTimeout(setSlow, 9000, true); return () => clearTimeout(t); } }, [step]);
-  const F = useMemo(() => loaded && data.cfg ? build({ ...data, access }) : null, [data, access, loaded]);
+  const F = useMemo(() => loaded && data.cfg ? build({ ...data, access, seen }) : null, [data, access, loaded, seen]);
   return { user, me: me?.member || null, admin: Array.isArray(access), access: access || [], F, loaded, denied: err === 'denied', stuck: err && err !== 'denied' ? err : slow ? step : '', cfg: data.cfg };
 }

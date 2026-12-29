@@ -63,6 +63,11 @@ service cloud.firestore {
       allow create: if (admin() || (known() && d().member == acc().member)) && d().keys().hasOnly(['member','img','at'])
         && name(d().member) && text(d().img, 400000) && d().img[0:23] == 'data:image/jpeg;base64,' && d().at == request.time;
     }
+    // آخر دخول: يكتبه كل فرد عن نفسه بوقت الخادم، ولا يراه إلا المدير
+    match /seen/{id} {
+      allow read, delete: if admin();
+      allow create, update: if known() && id == acc().member && d().keys().hasOnly(['at']) && d().at == request.time;
+    }
     // من يحق له الدخول. البريد هو المعرّف، ولا يراه إلا المدير
     match /access/{email} {
       allow get: if signed() && email == mail();
