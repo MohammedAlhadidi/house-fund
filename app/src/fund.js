@@ -11,7 +11,7 @@ const md = m => new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1);
 export const add = (m, k) => { const d = md(m); d.setMonth(d.getMonth() + k); return ym(d); };
 export const max = (a, b) => a > b ? a : b, min = (a, b) => a < b ? a : b;
 export const mn = (m, y = true) => md(m).toLocaleDateString(L, y ? { month: 'long', year: 'numeric' } : { month: 'long' });
-export const dn = s => new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)).toLocaleDateString(L, { day: 'numeric', month: 'long' });
+export const dn = s => new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)).toLocaleDateString(L, { day: 'numeric', month: 'long', ...(s.slice(0, 4) !== now().slice(0, 4) && { year: 'numeric' }) });
 export const mons = k => k === 1 ? 'شهر واحد' : k === 2 ? 'شهران' : n(k) + (k < 11 ? ' أشهر' : ' شهرًا');
 export const range = (a, b) => { const r = []; for (let x = a; x <= b; x = add(x, 1)) r.push(x); return r; };
 // يقبل الأرقام العربية واللاتينية، ويعيد البيسات أو null

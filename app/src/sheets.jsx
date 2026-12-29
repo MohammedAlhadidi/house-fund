@@ -44,7 +44,7 @@ export function PaySheet({ F, close, say, member, month, edit, claim }) {
     <Form onSave={save} label={claim ? 'إرسال إلى المدير' : edit ? 'حفظ التعديل' : 'تسجيل'} danger={edit && <button type="button" className="btn ghost red" onClick={del}><Trash2 />إلغاء هذه الدفعة</button>}>
       {!claim && !edit && <Field label="الفرد"><select value={id} onChange={e => setId(e.target.value)}>{F.M.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>}
       {!edit && <div className="two" key={id}><Months label="ابتداءً من" name="month" list={list} defaultValue={first} /><Field label="عدد الأشهر"><select value={cnt} onChange={e => setCnt(+e.target.value)}>{counts.map(c => <option key={c} value={c}>{mons(c)}</option>)}</select></Field></div>}
-      <div className="two"><Money label="المبلغ لكل شهر" name="amount" defaultValue={plain(edit?.amount || F.cfg.amount)} /><Field label="تاريخ الدفع" type="date" name="at" required defaultValue={edit?.at || today()} max="2099-12-31" min="2000-01-01" /></div>
+      <div className="two"><Money label="المبلغ لكل شهر" name="amount" defaultValue={plain(edit?.amount || F.cfg.amount)} /><Field label="تاريخ الدفع" type="date" name="at" required defaultValue={edit?.at || today()} max={today()} min="2000-01-01" /></div>
       {claim && <><Field label="ملاحظة" hint="اختياري" name="note" maxLength={140} placeholder="مثل: تحويل بنكي" /><p className="hint">يدخل المبلغ في الرصيد بعد تأكيد المدير.</p></>}
     </Form></Sheet>;
 }
@@ -62,7 +62,7 @@ export function EntrySheet({ kind, entry, close, say }) {
   const del = async () => { const { id, ...d } = entry; await write([{ p: 'entries/' + id, x: 1 }]); close(); say('حُذفت الحركة', () => write([{ p: 'entries/' + id, d }])); };
   return <Sheet title={(entry ? 'تعديل ' : '') + (out ? 'مصروف' : 'إيداع إضافي')} onClose={close}><Form onSave={save} label="حفظ" danger={entry && <button type="button" className="btn ghost red" onClick={del}><Trash2 />حذف</button>}>
     <Money label="المبلغ (ريال)" name="amount" defaultValue={plain(entry?.amount)} /><Field label="الوصف" name="title" maxLength={80} defaultValue={entry?.title} placeholder={out ? 'مثل: صيانة المكيف' : 'مثل: تبرع'} />
-    <Field label="التاريخ" type="date" name="date" required defaultValue={entry?.date || today()} min="2000-01-01" max="2099-12-31" /><Field label="ملاحظة" hint="اختياري" name="note" maxLength={140} defaultValue={entry?.note} /></Form></Sheet>;
+    <Field label="التاريخ" type="date" name="date" required defaultValue={entry?.date || today()} min="2000-01-01" max={today()} /><Field label="ملاحظة" hint="اختياري" name="note" maxLength={140} defaultValue={entry?.note} /></Form></Sheet>;
 }
 // صفوف أسماء جديدة: تستخدمها الإضافة والإعداد الأول
 export function Rows({ count = 1 }) {
