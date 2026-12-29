@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { initializeAuth, browserLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import { initializeAuth, browserLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, reauthenticateWithPopup, signInWithCredential, signOut } from 'firebase/auth';
 import { initializeFirestore, connectFirestoreEmulator, collection, doc, onSnapshot, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { useEffect, useMemo, useState } from 'react';
 import { build } from './fund.js';
@@ -14,10 +14,15 @@ if (auth) auth.languageCode = 'ar';
 
 export const newId = () => doc(collection(db, 'x')).id;
 export const signIn = () => { const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return signInWithPopup(auth, p, browserPopupRedirectResolver); };
+// تطبيق الشاشة في الآيفون لا يشارك Safari الدخول: رمز Google قصير المدة ينقله عند الحاجة
+export const appCode = async () => { const p = new GoogleAuthProvider(); p.setCustomParameters({ login_hint: auth.currentUser.email }); return GoogleAuthProvider.credentialFromResult(await reauthenticateWithPopup(auth.currentUser, p, browserPopupRedirectResolver))?.idToken; };
+export const codeIn = t => signInWithCredential(auth, GoogleAuthProvider.credential(t.trim()));
 export const leave = async () => { if (auth) await signOut(auth); location.replace(location.pathname); };
 
 // ops: { p: 'members/x', d: {...} } للحفظ، { p, d, m: 1 } لتعديل جزء، { p, x: 1 } للحذف
+let later;
 export async function write(ops) {
+  clearTimeout(later); later = setTimeout(() => mailer('sync', ''), 10000);
   const b = writeBatch(db);
   for (const o of ops) { const r = doc(db, o.p); o.x ? b.delete(r) : o.m ? b.update(r, o.d) : b.set(r, o.d); }
   // دون اتصال تبقى الدفعة في الجهاز وترسل لاحقًا، فلا ننتظر إلى الأبد
@@ -25,9 +30,32 @@ export async function write(ops) {
 }
 export const stamp = serverTimestamp;
 // البريد يرسله كود Google Apps Script. تعذره لا يلغي ما حُفظ
-export async function mailer(f, arg) {
-  if (!NOTIFY_URL || !auth?.currentUser) return false;
-  try { const t = await auth.currentUser.getIdToken(); const r = await fetch(NOTIFY_URL, { method: 'POST', body: JSON.stringify({ f, a: [t, arg] }) }); return !!(await r.json()).ok; } catch { return false; }
+export const mailer = async (f, arg) => !!(await send(f, arg))?.ok;
+async function send(f, arg) {
+  if (!NOTIFY_URL || !auth?.currentUser) return null;
+  try { const t = await auth.currentUser.getIdToken(); const r = await fetch(NOTIFY_URL, { method: 'POST', body: JSON.stringify({ f, a: [t, arg] }) }); return await r.json(); } catch { return null; }
+}
+// إشعار الأفراد بما فعله المدير. ما يمكن التراجع عنه ينتظر حتى تنتهي مهلة التراجع
+export const tell = (o, undo) => { setTimeout(() => mailer('event', JSON.stringify(o)), undo ? 8000 : 0); };
+
+/* إشعارات الهاتف */
+export const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const sub = async () => (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+const plainSub = s => { const j = s.toJSON(); return JSON.stringify({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }); };
+export const pushOn = async () => !!(canPush && Notification.permission === 'granted' && await sub());
+export async function enablePush() {
+  if (await Notification.requestPermission() !== 'granted') return 'denied';
+  const k = (await send('key', ''))?.key; if (!k) return 'server';
+  const reg = await navigator.serviceWorker.ready, raw = Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt());
+  await (await reg.pushManager.getSubscription())?.unsubscribe();
+  const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+  if (await mailer('sub', plainSub(s))) return 'ok';
+  await s.unsubscribe(); return 'server';
+}
+export async function disablePush() { const s = await sub(); if (s) { await mailer('unsub', s.endpoint); await s.unsubscribe(); } }
+// مرتين في اليوم على الأكثر: تحديث نسخة التذكير وعنوان هذا الجهاز
+export async function refresh() {
+  try { if (Date.now() - localStorage.getItem('sync') < 432e5) return; const s = await pushOn() && await sub(); if (await mailer(s ? 'sub' : 'sync', s ? plainSub(s) : '')) localStorage.setItem('sync', Date.now()); } catch {}
 }
 
 // دون اتصال تعطي Firestore نتيجة فارغة مؤقتة، فلا نصدق الفراغ حتى يؤكده الخادم

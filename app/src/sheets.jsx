@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Plus, Users, MessageCircle, Copy, ChevronRight, ChevronLeft, Trash2 } from 'lucide-react';
-import { Sheet, Form, Field, Money, Months, Avatar, Seg } from './ui.jsx';
+import { Sheet, Form, Field, Money, Months, Avatar, Seg, Stepper } from './ui.jsx';
 import { add, amt, dn, key, max, messages, min, mn, mons, n, now, plain, range, rl, ymd } from './fund.js';
-import { mailer, newId, stamp, write } from './db.js';
+import { mailer, newId, stamp, tell, write } from './db.js';
 
 export const MAIL = /^[^@\s,;<>"\/]+@[^@\s,;<>"\/]+\.[^@\s,;<>"\/]+$/;
-const today = () => ymd(new Date()), counts = Array.from({ length: 12 }, (_, i) => i + 1);
+const today = () => ymd(new Date());
 export const access = (list, id, email, role) => {
   const old = list.find(a => a.member === id), rest = list.filter(a => a.member !== id), ops = [];
   if (old && old.id !== email) ops.push({ p: 'access/' + old.id, x: 1 });
@@ -23,7 +23,7 @@ export function AddMenu({ open, close }) {
 // تسجيل المدير لمساهمة، أو تسجيل الفرد لدفعته هو
 export function PaySheet({ F, close, say, member, month, edit, claim }) {
   const [id, setId] = useState(edit?.member || member || F.M.find(m => !m.left && F.owed(m, add(now(), 1)).length)?.id || F.M[0]?.id);
-  const m = F.mem(id), first = edit?.month || month || F.firstDue(m), [cnt, setCnt] = useState(1);
+  const m = F.mem(id), first = edit?.month || month || F.firstDue(m), [cnt, setCnt] = useState(1), [each, setEach] = useState(plain(edit?.amount || F.cfg.amount));
   const list = range(min(max(F.cfg.start, m.from), first), max(add(now(), 12), first));
   const save = async f => {
     const amount = amt(f.get('amount')), at = f.get('at'), from = f.get('month') || first;
@@ -36,29 +36,30 @@ export function PaySheet({ F, close, say, member, month, edit, claim }) {
     if (edit) { await write([{ p: 'payments/' + key(id, edit.month), d: { member: id, month: edit.month, amount, at } }]); close(); return say('حُفظ التعديل'); }
     const ms = []; for (let x = from; ms.length < cnt; x = add(x, 1)) if (!F.P.has(key(id, x))) ms.push(x);
     if (cnt === 1 && ms[0] !== from) return `مساهمة ${mn(from)} مسجلة من قبل.`;
-    await write(payOps(id, ms, amount, at)); close();
+    await write(payOps(id, ms, amount, at)); close(); tell({ k: 'paid', ids: ms.map(x => key(id, x)) }, 1);
     say(`سُجلت مساهمة ${m.name}: ${rl(amount * ms.length)}`, () => write(ms.map(x => ({ p: 'payments/' + key(id, x), x: 1 }))));
   };
   const del = async () => { const { id: _, ...d } = edit; await write([{ p: 'payments/' + key(id, edit.month), x: 1 }]); close(); say('أُلغيت الدفعة', () => write([{ p: 'payments/' + key(d.member, d.month), d }])); };
   return <Sheet title={claim ? 'دفعت مساهمتي' : edit ? `دفعة ${m.name} لشهر ${mn(edit.month)}` : 'تسجيل مساهمة'} onClose={close}>
     <Form onSave={save} label={claim ? 'إرسال إلى المدير' : edit ? 'حفظ التعديل' : 'تسجيل'} danger={edit && <button type="button" className="btn ghost red" onClick={del}><Trash2 />إلغاء هذه الدفعة</button>}>
       {!claim && !edit && <Field label="الفرد"><select value={id} onChange={e => setId(e.target.value)}>{F.M.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>}
-      {!edit && <div className="two" key={id}><Months label="ابتداءً من" name="month" list={list} defaultValue={first} /><Field label="عدد الأشهر"><select value={cnt} onChange={e => setCnt(+e.target.value)}>{counts.map(c => <option key={c} value={c}>{mons(c)}</option>)}</select></Field></div>}
-      <div className="two"><Money label="المبلغ لكل شهر" name="amount" defaultValue={plain(edit?.amount || F.cfg.amount)} /><Field label="تاريخ الدفع" type="date" name="at" required defaultValue={edit?.at || today()} max={today()} min="2000-01-01" /></div>
+      {!edit && <div className="two" key={id}><Months label="ابتداءً من" name="month" list={list} defaultValue={first} /><div className="field"><span>عدد الأشهر</span><Stepper v={cnt} set={setCnt} max={12} text={mons(cnt)} /></div></div>}
+      <div className="two"><Money label="المبلغ لكل شهر" name="amount" value={each} onChange={e => setEach(e.target.value)} /><Field label="تاريخ الدفع" type="date" name="at" required defaultValue={edit?.at || today()} max={today()} min="2000-01-01" /></div>
+      {!edit && amt(each) > 0 && <p className="total"><span>المجموع</span><b>{rl(amt(each) * cnt)}</b></p>}
       {claim && <><Field label="ملاحظة" hint="اختياري" name="note" maxLength={140} placeholder="مثل: تحويل بنكي" /><p className="hint">يدخل المبلغ في الرصيد بعد تأكيد المدير.</p></>}
     </Form></Sheet>;
 }
 export function BatchSheet({ F, mo, close, say }) {
   const un = F.month(mo).un, [on, setOn] = useState(() => new Set(un.map(m => m.id))), all = on.size === un.length;
-  const save = async () => { const ms = un.filter(m => on.has(m.id)); if (!ms.length) return 'حدد فردًا واحدًا على الأقل.'; await write(ms.flatMap(m => payOps(m.id, [mo], F.cfg.amount, today()))); close(); say(`سُجلت مساهمة ${ms.length === 1 ? ms[0].name : ms.length === 2 ? 'فردين' : n(ms.length) + (ms.length < 11 ? ' أفراد' : ' فردًا')}: ${rl(F.cfg.amount * ms.length)}`, () => write(ms.map(m => ({ p: 'payments/' + key(m.id, mo), x: 1 })))); };
+  const save = async () => { const ms = un.filter(m => on.has(m.id)); if (!ms.length) return 'حدد فردًا واحدًا على الأقل.'; await write(ms.flatMap(m => payOps(m.id, [mo], F.cfg.amount, today()))); close(); tell({ k: 'paid', ids: ms.map(m => key(m.id, mo)) }, 1); say(`سُجلت مساهمة ${ms.length === 1 ? ms[0].name : ms.length === 2 ? 'فردين' : n(ms.length) + (ms.length < 11 ? ' أفراد' : ' فردًا')}: ${rl(F.cfg.amount * ms.length)}`, () => write(ms.map(m => ({ p: 'payments/' + key(m.id, mo), x: 1 })))); };
   return <Sheet title={'تحصيل ' + mn(mo)} onClose={close}><Form onSave={save} label={`تسجيل ${rl(F.cfg.amount * on.size)}`}>
     <div className="head"><p className="hint">حدد من استلمت منهم</p><button type="button" className="link" onClick={() => setOn(new Set(all ? [] : un.map(m => m.id)))}>{all ? 'إلغاء التحديد' : 'تحديد الكل'}</button></div>
-    <ul className="list">{un.map(m => <li key={m.id}><label className="row"><Avatar name={m.name} /><span><b>{m.name}</b><small>{rl(F.cfg.amount)}</small></span><input type="checkbox" checked={on.has(m.id)} onChange={() => setOn(s => { const x = new Set(s); x.has(m.id) ? x.delete(m.id) : x.add(m.id); return x; })} /></label></li>)}</ul></Form></Sheet>;
+    <ul className="list">{un.map(m => <li key={m.id}><label className="row"><Avatar id={m.id} name={m.name} /><span><b>{m.name}</b><small>{rl(F.cfg.amount)}</small></span><input type="checkbox" checked={on.has(m.id)} onChange={() => setOn(s => { const x = new Set(s); x.has(m.id) ? x.delete(m.id) : x.add(m.id); return x; })} /></label></li>)}</ul></Form></Sheet>;
 }
 export function EntrySheet({ kind, entry, close, say }) {
   const k = entry?.kind || kind, out = k === 'out';
   const save = async f => { const amount = amt(f.get('amount')), title = f.get('title').trim(); if (!amount) return 'اكتب المبلغ بالريال، مثل 12.500'; if (!title) return 'اكتب وصفًا قصيرًا.';
-    const id = entry?.id || newId(); await write([{ p: 'entries/' + id, d: { kind: k, title, amount, date: f.get('date'), note: f.get('note').trim() } }]); close(); say(entry ? 'حُفظ التعديل' : (out ? 'سُجل المصروف: ' : 'سُجل الإيداع: ') + rl(amount), entry ? null : () => write([{ p: 'entries/' + id, x: 1 }])); };
+    const id = entry?.id || newId(); await write([{ p: 'entries/' + id, d: { kind: k, title, amount, date: f.get('date'), note: f.get('note').trim() } }]); close(); if (!entry) tell({ k: 'entry', id }, 1); say(entry ? 'حُفظ التعديل' : (out ? 'سُجل المصروف: ' : 'سُجل الإيداع: ') + rl(amount), entry ? null : () => write([{ p: 'entries/' + id, x: 1 }])); };
   const del = async () => { const { id, ...d } = entry; await write([{ p: 'entries/' + id, x: 1 }]); close(); say('حُذفت الحركة', () => write([{ p: 'entries/' + id, d }])); };
   return <Sheet title={(entry ? 'تعديل ' : '') + (out ? 'مصروف' : 'إيداع إضافي')} onClose={close}><Form onSave={save} label="حفظ" danger={entry && <button type="button" className="btn ghost red" onClick={del}><Trash2 />حذف</button>}>
     <Money label="المبلغ (ريال)" name="amount" defaultValue={plain(entry?.amount)} /><Field label="الوصف" name="title" maxLength={80} defaultValue={entry?.title} placeholder={out ? 'مثل: صيانة المكيف' : 'مثل: تبرع'} />
@@ -103,7 +104,7 @@ export function EditMember({ F, id, list, close, say }) {
 export function Profile({ F, id, admin, open, close }) {
   const m = F.mem(id), y0 = +min(F.cfg.start, F.paidBy(id)[0]?.month || F.cfg.start).slice(0, 4), [y, setY] = useState(Math.max(y0, +now().slice(0, 4)));
   if (!m) return null; const o = F.owed(m, add(now(), 1));
-  return <Sheet title="سجل الفرد" onClose={close}><div className="who"><Avatar name={m.name} big /><div><h3>{m.name}</h3><p>{m.left ? 'انسحب من ' + mn(m.left) : 'مشارك منذ ' + mn(max(m.from, F.cfg.start))}{m.role && '، مدير'}</p>{admin && <p dir="auto">{m.email || 'لم يُضف بريده بعد'}</p>}</div></div>
+  return <Sheet title="سجل الفرد" onClose={close}><div className="who"><Avatar id={m.id} name={m.name} big /><div><h3>{m.name}</h3><p>{m.left ? 'انسحب من ' + mn(m.left) : 'مشارك منذ ' + mn(max(m.from, F.cfg.start))}{m.role && '، مدير'}</p>{admin && <p dir="auto">{m.email || 'لم يُضف بريده بعد'}</p>}</div></div>
     <dl className="stats"><div><dt>مجموع ما دفعه</dt><dd>{rl(F.total(id))}</dd></div><div><dt>باقٍ عليه</dt><dd className={o.length ? 'late' : 'good'}>{o.length ? rl(o.length * F.cfg.amount) : 'لا شيء'}</dd></div></dl>
     <div className="mon"><button className="icon" aria-label="السنة السابقة" disabled={y <= y0} onClick={() => setY(y - 1)}><ChevronRight /></button><h2>{y}</h2><button className="icon" aria-label="السنة التالية" disabled={y >= +add(now(), 12).slice(0, 4)} onClick={() => setY(y + 1)}><ChevronLeft /></button></div>
     <div className="cells">{range(y + '-01', y + '-12').map(mo => { const p = F.P.get(key(id, mo)), d = F.due(m, mo), late = d && mo <= now(); return <button key={mo} className={p ? 'ok' : late ? 'late' : ''} disabled={!admin || !(p || d)} onClick={() => open({ s: 'pay', ...(p ? { edit: p } : { member: id, month: mo }) })}>{mn(mo, false)}<small>{p ? rl(p.amount) : late ? 'لم يدفع' : d ? 'قادم' : '—'}</small></button>; })}</div>

@@ -55,7 +55,9 @@ export function build({ cfg, members, payments, entries, claims, access }) {
     .sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0)
     .concat(cfg.opening ? [{ id: 'open', t: 'in', d: '', b: 'مبلغ سابق عام', s: 'قبل بداية الصندوق', v: cfg.opening }] : [],
       M.filter(m => m.prev).map(m => ({ id: 'prev' + m.id, t: 'pay', member: m.id, d: '', b: m.name, s: 'مبلغ سابق', v: m.prev })));
-  return { cfg, M, P, C, E: entries, mem, due, inMonth, owed, paidBy, before, tin, tout, bal: tin - tout, claimMonths, waiting, firstDue, month, log, total: i => sum(paidBy(i), p => p.amount) + (mem(i)?.prev || 0) };
+  // حسب تاريخ الدفع: ما دخل وما صُرف في كل شهر والرصيد في نهايته
+  const series = l => l.map(m => { const x = log.filter(e => e.d.slice(0, 7) === m); return { m, in: sum(x, e => Math.max(0, e.v)), out: sum(x, e => Math.max(0, -e.v)), bal: sum(log.filter(e => e.d.slice(0, 7) <= m), e => e.v) }; });
+  return { series, cfg, M, P, C, E: entries, mem, due, inMonth, owed, paidBy, before, tin, tout, bal: tin - tout, claimMonths, waiting, firstDue, month, log, total: i => sum(paidBy(i), p => p.amount) + (mem(i)?.prev || 0) };
 }
 
 export const messages = {
