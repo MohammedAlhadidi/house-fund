@@ -82,7 +82,7 @@ export default function App() {
   const shell = x => <>{x}<Toast t={toast} clear={() => setToast(null)} /></>;
   if (user === null) return shell(<Login />);
   if (S.denied) return shell(<Gate title="حسابك غير مسجل بعد" text="اطلب من مدير الصندوق إضافة هذا البريد إلى اسمك. ستفتح الصفحة تلقائيًا بعد إضافته."><p className="mail" dir="ltr">{user.email}</p><button className="btn" onClick={leave}>الدخول بحساب آخر</button></Gate>);
-  if (!S.loaded) return shell(<main className="gate" aria-busy="true"><div className="gate-in"><Logo /><p>جارٍ فتح الصندوق…</p></div></main>);
+  if (!S.loaded) return shell(<main className="gate" aria-busy={!S.stuck}><div className="gate-in"><Logo /><p>{S.stuck ? 'تأخر الاتصال بالصندوق.' : 'جارٍ فتح الصندوق…'}</p>{S.stuck && <><button className="btn" onClick={() => location.reload()}>إعادة المحاولة</button>{user && <button className="link light" onClick={leave}>الدخول من جديد</button>}<small dir="ltr">{S.stuck}</small></>}</div></main>);
   if (!F) return shell(admin ? <Setup say={say} /> : <Gate title="لم يبدأ الصندوق بعد" text="سيظهر هنا بعد أن يجهزه المدير." />);
   const first = F.M.map(m => m.from).sort()[0], mo = max(F.cfg.start, pick || max(now(), first || '')), close = () => setSheet(null), go = t => { setTab(t); scrollTo(0, 0); };
   const act = {
