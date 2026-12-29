@@ -6,6 +6,7 @@ const PROJECT = 'house-fund-d4ca3';
 const SITE = 'https://mohammedalhadidi.github.io/house-fund/';
 const MONTHS_ = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const APP_NAME = 'لمّتنا';
+const VERSION = 6; // الإعلان والمصروف يصلان للجميع، ومعهم من كتبهما
 const PAY_DAY = 23; // يوم الراتب. إن صادف جمعة أو سبت فالتذكير يوم الخميس قبله
 
 function doPost(e) {
@@ -20,7 +21,7 @@ function doPost(e) {
     if (q.f === 'unsub') { PropertiesService.getScriptProperties().deleteProperty('s:' + hash_(x)); ok = true; }
     if (q.f === 'invite') ok = inviteMember_(t, x);
   } catch (err) { console.error(err); }
-  return ContentService.createTextOutput(JSON.stringify({ ok: ok, key: key })).setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(JSON.stringify({ ok: ok, key: key, v: VERSION })).setMimeType(ContentService.MimeType.JSON);
 }
 function doGet() {
   return HtmlService.createHtmlOutput('<div dir="rtl" style="font:18px sans-serif;text-align:center;padding:48px 16px"><p>انتقل الصندوق إلى صفحته الجديدة.</p><a target="_top" href="' + SITE + '">فتح الصندوق</a></div>').setTitle(APP_NAME).addMetaTag('viewport', 'width=device-width, initial-scale=1');
@@ -127,13 +128,13 @@ function event_(token, q) {
     return true;
   }
   if (q.k === 'news') {
-    const x = fire_(token, 'settings/news'), me = mail_(token); if (!x || !x.text || !once_('n:' + x.at.timestampValue)) return false;
-    pushTo_(function (s) { return s.mail !== me; }, function () { return { title: 'إعلان من مدير الصندوق', body: x.text.stringValue, tag: 'news' }; });
+    const x = fire_(token, 'settings/news'); if (!x || !x.text || !once_('n:' + x.at.timestampValue)) return false;
+    pushTo_(function () { return true; }, function () { return { title: 'إعلان من مدير الصندوق', body: x.text.stringValue, tag: 'news' }; });
     return true;
   }
   if (q.k === 'entry' && /^\w{10,40}$/.test(q.id)) {
-    const x = fire_(token, 'entries/' + q.id), me = mail_(token); if (!x || !once_('e:' + q.id)) return false;
-    pushTo_(function (s) { return s.mail !== me; }, function () { return { title: x.kind.stringValue === 'out' ? 'مصروف من الصندوق' : 'إيداع في الصندوق', body: x.title.stringValue + ': ' + rial_(+x.amount.integerValue), url: './#log', tag: 'entry-' + q.id }; });
+    const x = fire_(token, 'entries/' + q.id); if (!x || !once_('e:' + q.id)) return false;
+    pushTo_(function () { return true; }, function () { return { title: x.kind.stringValue === 'out' ? 'مصروف من الصندوق' : 'إيداع في الصندوق', body: x.title.stringValue + ': ' + rial_(+x.amount.integerValue), url: './#log', tag: 'entry-' + q.id }; });
     return true;
   }
   return false;
