@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // من هو الداخل؟ الدخول بحساب Google فقط، وبريده مؤكد
+    function signed() { return request.auth != null && request.auth.token.email_verified == true
+      && request.auth.token.firebase.sign_in_provider == 'google.com'; }
+    function mail() { return request.auth.token.email.lower(); }
+    function acc() { return get(/databases/$(db)/documents/access/$(mail())).data; }
+    function known() { return signed() && exists(/databases/$(db)/documents/access/$(mail())); }
+    function owner() { return signed() && mail() == 'OWNER_EMAIL'; }
+    function admin() { return owner() || (known() && acc().role == 'mgr'); }
+    function family() { return owner() || known(); }
+
+    // شكل البيانات
+    function d() { return request.resource.data; }
+    function money(x) { return x is int && x > 0 && x < 10000000000; }
+    function money0(x) { return x is int && x >= 0 && x < 10000000000; }
+    function text(x, n) { return x is string && x.size() <= n; }
+    function name(x) { return text(x, 80) && x.size() > 0; }
+    function month(x) { return x is string && x.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$'); }
+    function day(x) { return x is string && x.matches('^20[0-9]{2}-[0-1][0-9]-[0-3][0-9]$'); }
+
+    match /settings/main {
+      allow read: if family();
+      allow create, update: if admin() && d().keys().hasOnly(['name','amount','start','opening','goal','goalName'])
+        && name(d().name) && money(d().amount) && month(d().start) && money0(d().opening) && money0(d().goal) && text(d().goalName, 80);
+    }
+    match /settings/notify {
+      allow read: if family();
+      allow create, update: if admin() && d().keys().hasOnly(['emails']) && d().emails is list && d().emails.size() <= 20;
+    }
+    match /members/{id} {
+      allow read: if family();
+      allow delete: if admin();
+      allow create, update: if admin() && d().keys().hasOnly(['name','from','left','order','prev'])
+        && name(d().name) && month(d().from) && (d().left == null || month(d().left)) && d().order is number && money0(d().prev);
+    }
+    match /payments/{id} {
+      allow read: if family();
+      allow delete: if admin();
+      allow create, update: if admin() && d().keys().hasOnly(['member','month','amount','at'])
+        && id == d().member + '_' + d().month && month(d().month) && money(d().amount) && day(d().at);
+    }
+    match /entries/{id} {
+      allow read: if family();
+      allow delete: if admin();
+      allow create, update: if admin() && d().keys().hasOnly(['kind','title','amount','date','note'])
+        && d().kind in ['in','out'] && name(d().title) && money(d().amount) && day(d().date) && text(d().note, 200);
+    }
+    // دفعة سجلها أحد الإخوة وتنتظر تأكيد المدير. لا يسجل إلا عن نفسه
+    match /claims/{id} {
+      allow read: if family();
+      allow delete: if admin() || (known() && resource.data.member == acc().member);
+      allow create: if known() && d().keys().hasOnly(['member','month','count','amount','at','note','sent'])
+        && d().member == acc().member && month(d().month) && d().count is int && d().count >= 1 && d().count <= 12
+        && money(d().amount) && day(d().at) && text(d().note, 200) && d().sent == request.time;
+    }
+    // من يحق له الدخول. البريد هو المعرّف، ولا يراه إلا المدير
+    match /access/{email} {
+      allow get: if signed() && email == mail();
+      allow read: if admin();
+      allow delete: if admin();
+      allow create, update: if admin() && email == email.lower() && d().keys().hasOnly(['member','role'])
+        && d().member is string && d().role in ['', 'mgr'];
+    }
+  }
+}
