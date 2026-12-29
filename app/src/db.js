@@ -30,21 +30,23 @@ export async function mailer(f, arg) {
   try { const t = await auth.currentUser.getIdToken(); const r = await fetch(NOTIFY_URL, { method: 'POST', body: JSON.stringify({ f, a: [t, arg] }) }); return !!(await r.json()).ok; } catch { return false; }
 }
 
+// دون اتصال تعطي Firestore نتيجة فارغة مؤقتة، فلا نصدق الفراغ حتى يؤكده الخادم
+const listen = (ref, ok, bad) => onSnapshot(ref, { includeMetadataChanges: true }, s => { if (!(s.metadata.fromCache && (s.docs ? s.empty : !s.exists()))) ok(s); }, bad);
 const COLS = ['members', 'payments', 'entries', 'claims'];
 export function useFund() {
   const [user, setUser] = useState(undefined), [me, setMe] = useState(undefined), [access, setAccess] = useState(undefined), [data, setData] = useState({}), [err, setErr] = useState(''), [slow, setSlow] = useState(false);
   useEffect(() => test ? setUser(fake ? { email: fake, displayName: '' } : null) : onAuthStateChanged(auth, setUser), []);
   const mail = user?.email?.toLowerCase();
-  useEffect(() => { if (mail) return onSnapshot(doc(db, 'access', mail), s => setMe(s.exists() ? s.data() : null), e => { console.error(e); setMe(null); }); }, [mail]);
+  useEffect(() => { if (mail) return listen(doc(db, 'access', mail), s => setMe(s.exists() ? s.data() : null), e => { console.error(e); setMe(null); }); }, [mail]);
   const role = me && me.role, member = me && me.member;
   useEffect(() => {
     if (!mail || me === undefined) return;
     setErr(''); setAccess(undefined);
     const bad = e => { console.error(e.code); setErr(e.code === 'permission-denied' ? 'denied' : e.code || 'net'); };
     const put = (k, v) => setData(o => ({ ...o, [k]: v }));
-    const off = [onSnapshot(collection(db, 'access'), s => setAccess(s.docs.map(d => ({ ...d.data(), id: d.id }))), () => setAccess(null)),
-      onSnapshot(doc(db, 'settings/main'), s => put('cfg', s.exists() ? s.data() : null), bad),
-      ...COLS.map(c => onSnapshot(collection(db, c), s => put(c, s.docs.map(d => ({ ...d.data(), id: d.id }))), bad))];
+    const off = [listen(collection(db, 'access'), s => setAccess(s.docs.map(d => ({ ...d.data(), id: d.id }))), () => setAccess(null)),
+      listen(doc(db, 'settings/main'), s => put('cfg', s.exists() ? s.data() : null), bad),
+      ...COLS.map(c => listen(collection(db, c), s => put(c, s.docs.map(d => ({ ...d.data(), id: d.id }))), bad))];
     return () => off.forEach(f => f());
   }, [mail, me === undefined, role, member]);
   const loaded = access !== undefined && data.cfg !== undefined && COLS.every(c => data[c]);
