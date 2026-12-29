@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Plus, Users, MessageCircle, Copy, ChevronRight, ChevronLeft, Trash2, ImagePlus, ReceiptText, X } from 'lucide-react';
-import { Sheet, Form, Field, Money, Months, Avatar, Seg, Stepper } from './ui.jsx';
-import { add, amt, dn, key, max, messages, min, mn, mons, n, now, plain, range, rl, SIGN, ymd } from './fund.js';
+import { arabic, Sheet, Form, Field, Money, Months, Avatar, Seg, Stepper } from './ui.jsx';
+import { add, amt, ar, dn, key, max, messages, min, mn, mons, n, now, plain, range, rl, SIGN, ymd } from './fund.js';
 import { mailer, newId, readSlip, saveSlip, shrink, stamp, tell, write } from './db.js';
 
 export const MAIL = /^[^@\s,;<>"\/]+@[^@\s,;<>"\/]+\.[^@\s,;<>"\/]+$/;
@@ -38,7 +38,7 @@ export function PaySheet({ F, close, say, open, member, month, edit, claim }) {
   const list = range(min(max(F.cfg.start, m.from), first), max(add(now(), 12), first));
   const save = async f => {
     const amount = amt(f.get('amount')), at = f.get('at'), from = f.get('month') || first;
-    if (!amount) return 'اكتب المبلغ، مثل 5';
+    if (!amount) return 'اكتب المبلغ، مثل ٥';
     if (edit) { await write([{ p: 'payments/' + key(id, edit.month), d: { member: id, month: edit.month, amount, at, ...(edit.rc && { rc: edit.rc }) } }]); close(); return say('حُفظ التعديل'); }
     const pre = []; for (let x = from; pre.length < cnt; x = add(x, 1)) if (!F.P.has(key(id, x))) pre.push(x);
     if (!claim && cnt === 1 && pre[0] !== from) return `مساهمة ${mn(from)} مسجلة من قبل.`;
@@ -72,7 +72,7 @@ export function BatchSheet({ F, mo, close, say }) {
 }
 export function EntrySheet({ kind, entry, close, say }) {
   const k = entry?.kind || kind, out = k === 'out';
-  const save = async f => { const amount = amt(f.get('amount')), title = f.get('title').trim(); if (!amount) return 'اكتب المبلغ، مثل 12.500'; if (!title) return 'اكتب وصفًا قصيرًا.';
+  const save = async f => { const amount = amt(f.get('amount')), title = f.get('title').trim(); if (!amount) return 'اكتب المبلغ، مثل ١٢٫٥٠٠'; if (!title) return 'اكتب وصفًا قصيرًا.';
     const id = entry?.id || newId(); await write([{ p: 'entries/' + id, d: { kind: k, title, amount, date: f.get('date'), note: f.get('note').trim() } }]); close(); if (!entry) tell({ k: 'entry', id }, 1); say(entry ? 'حُفظ التعديل' : (out ? 'سُجل المصروف: ' : 'سُجل الإيداع: ') + rl(amount), entry ? null : () => write([{ p: 'entries/' + id, x: 1 }])); };
   const del = async () => { const { id, ...d } = entry; await write([{ p: 'entries/' + id, x: 1 }]); close(); say('حُذفت الحركة', () => write([{ p: 'entries/' + id, d }])); };
   return <Sheet title={(entry ? 'تعديل ' : '') + (out ? 'مصروف' : 'إيداع إضافي')} onClose={close}><Form onSave={save} label="حفظ" danger={entry && <button type="button" className="btn ghost red" onClick={del}><Trash2 />حذف</button>}>
@@ -82,7 +82,7 @@ export function EntrySheet({ kind, entry, close, say }) {
 // صفوف أسماء جديدة: تستخدمها الإضافة والإعداد الأول
 export function Rows({ count = 1 }) {
   const [c, setC] = useState(count);
-  return <><div className="people">{Array.from({ length: c }, (_, i) => <fieldset key={i}><legend>{n(i + 1)}</legend><input name="n" maxLength={40} placeholder="الاسم" aria-label={'اسم الفرد ' + (i + 1)} /><input name="e" type="email" dir="ltr" autoComplete="off" placeholder="name@gmail.com" aria-label={'بريد الفرد ' + (i + 1)} /><input name="v" inputMode="decimal" placeholder={'دفع سابقًا ' + SIGN} aria-label={'ما دفعه الفرد سابقًا ' + (i + 1)} /><select name="r" aria-label={'صلاحية الفرد ' + (i + 1)}><option value="">عضو</option><option value="mgr">مدير</option></select></fieldset>)}</div><button type="button" className="btn ghost" onClick={() => setC(c + 1)}><Plus />اسم آخر</button></>;
+  return <><div className="people">{Array.from({ length: c }, (_, i) => <fieldset key={i}><legend>{n(i + 1)}</legend><input name="n" maxLength={40} placeholder="الاسم" aria-label={'اسم الفرد ' + (i + 1)} /><input name="e" type="email" dir="ltr" autoComplete="off" placeholder="name@gmail.com" aria-label={'بريد الفرد ' + (i + 1)} /><input name="v" inputMode="decimal" onInput={arabic} placeholder={'دفع سابقًا ' + SIGN} aria-label={'ما دفعه الفرد سابقًا ' + (i + 1)} /><select name="r" aria-label={'صلاحية الفرد ' + (i + 1)}><option value="">عضو</option><option value="mgr">مدير</option></select></fieldset>)}</div><button type="button" className="btn ghost" onClick={() => setC(c + 1)}><Plus />اسم آخر</button></>;
 }
 export function readRows(f, { M = [], list = [], from }) {
   const g = k => f.getAll(k).map(x => String(x).trim()), [N, E, V, R] = ['n', 'e', 'v', 'r'].map(g), names = new Set(M.map(m => m.name)), mails = new Set(list.map(a => a.id)), ops = [], sent = []; let acc = [...list], t = Date.now();
@@ -120,7 +120,7 @@ export function Profile({ F, id, me, admin, open, close }) {
   if (!m) return null; const o = F.owed(m, add(now(), 1));
   return <Sheet title="سجل الفرد" onClose={close}><div className="who"><Avatar id={m.id} name={m.name} big /><div><h3>{m.name}</h3><p>{m.left ? 'انسحب من ' + mn(m.left) : 'مشارك منذ ' + mn(max(m.from, F.cfg.start))}{m.role && '، مدير'}</p>{admin && <p dir="auto">{m.email || 'لم يُضف بريده بعد'}</p>}</div></div>
     <dl className="stats"><div><dt>مجموع ما دفعه</dt><dd>{rl(F.total(id))}</dd></div><div><dt>باقٍ عليه</dt><dd className={o.length ? 'late' : 'good'}>{o.length ? rl(o.length * F.cfg.amount) : 'لا شيء'}</dd></div></dl>
-    <div className="mon"><button className="icon" aria-label="السنة السابقة" disabled={y <= y0} onClick={() => setY(y - 1)}><ChevronRight /></button><h2>{y}</h2><button className="icon" aria-label="السنة التالية" disabled={y >= +add(now(), 12).slice(0, 4)} onClick={() => setY(y + 1)}><ChevronLeft /></button></div>
+    <div className="mon"><button className="icon" aria-label="السنة السابقة" disabled={y <= y0} onClick={() => setY(y - 1)}><ChevronRight /></button><h2>{ar(y)}</h2><button className="icon" aria-label="السنة التالية" disabled={y >= +add(now(), 12).slice(0, 4)} onClick={() => setY(y + 1)}><ChevronLeft /></button></div>
     <div className="cells">{range(y + '-01', y + '-12').map(mo => { const p = F.P.get(key(id, mo)), d = F.due(m, mo), late = d && mo <= now(), see = !admin && id === me && p?.rc; return <button key={mo} className={p ? 'ok' : late ? 'late' : ''} disabled={!see && (!admin || !(p || d))} onClick={() => open(see ? { s: 'slip', rc: p.rc, title: 'إيصال ' + mn(mo) } : { s: 'pay', ...(p ? { edit: p } : { member: id, month: mo }) })}>{mn(mo, false)}<small>{p?.rc && (admin || id === me) && <ReceiptText className="mini" />}{p ? rl(p.amount) : late ? 'لم يدفع' : d ? 'قادم' : '—'}</small></button>; })}</div>
     {admin && <><button className="btn" onClick={() => open({ s: 'pay', member: id })}>تسجيل مساهمة</button><div className="two"><button className="btn ghost" onClick={() => open({ s: 'msg', kind: o.length ? 'mremind' : 'mstat', id })}><MessageCircle />رسالة</button><button className="btn ghost" onClick={() => open({ s: 'edit', id })}>تعديل البيانات</button></div></>}</Sheet>;
 }

@@ -13,5 +13,6 @@ self.addEventListener('fetch', e => {
   } else if (u.pathname.includes('/assets/')) e.respondWith(caches.match(r).then(x => x || fetch(r).then(y => keep(r, y))));
 });
 
-self.addEventListener('push', e => { let d = {}; try { d = e.data.json(); } catch {} e.waitUntil(registration.showNotification(d.title || 'لمّتنا', { body: d.body || 'يوجد جديد في صندوق العائلة.', icon: 'icon-192.png', badge: 'badge.png', tag: d.tag, dir: 'rtl', lang: 'ar', data: d.url || './' })); });
+const ar = s => String(s || '').replace(/(\d)\.(?=\d)/g, '$1٫').replace(/(\d),(?=\d)/g, '$1٬').replace(/[0-9]/g, c => String.fromCharCode(c.charCodeAt() + 1584));
+self.addEventListener('push', e => { let d = {}; try { d = e.data.json(); } catch {} e.waitUntil(registration.showNotification(ar(d.title || 'لمّتنا'), { body: ar(d.body) || 'يوجد جديد في صندوق العائلة.', icon: 'icon-192.png', badge: 'badge.png', tag: d.tag, dir: 'rtl', lang: 'ar', data: d.url || './' })); });
 self.addEventListener('notificationclick', e => { e.notification.close(); const u = new URL(e.notification.data, registration.scope); e.waitUntil((async () => { const c = (await clients.matchAll({ type: 'window' }))[0]; if (!c) return clients.openWindow(u.href); await c.focus(); try { await c.navigate(u.href); } catch {} })()); });

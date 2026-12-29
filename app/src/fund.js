@@ -1,13 +1,15 @@
 // حسابات الصندوق. كل المبالغ بالبيسة (الريال = 1000 بيسة)
-const L = 'ar-OM-u-ca-gregory-nu-latn', p2 = x => String(x).padStart(2, '0');
-export const n = x => Number(x).toLocaleString('en-US');
-export const num = b => { b = Math.round(+b || 0); const s = (Math.abs(b) / 1000).toLocaleString('en-US', { minimumFractionDigits: b % 1000 ? 3 : 0 }); return b < 0 ? '\u2066−' + s + '\u2069' : s; };
+const L = 'ar-OM-u-ca-gregory-nu-arab', p2 = x => String(x).padStart(2, '0');
+// كل الأرقام الظاهرة بالأرقام العربية الهندية، والفاصلة العشرية ٫ وفاصلة الآلاف ٬
+export const ar = s => String(s ?? '').replace(/[0-9]/g, c => String.fromCharCode(c.charCodeAt() + 1584));
+export const n = x => ar(Number(x).toLocaleString('en-US').replace(/,/g, '٬'));
+export const num = b => { b = Math.round(+b || 0); const s = ar((Math.abs(b) / 1000).toLocaleString('en-US', { minimumFractionDigits: b % 1000 ? 3 : 0 }).replace(/,/g, '٬').replace('.', '٫')); return b < 0 ? '\u2066−' + s + '\u2069' : s; };
 // رمز الريال الرسمي: يسار الرقم دائمًا وبينهما مسافة، حسب دليل البنك المركزي العماني. يرسمه خط صغير داخل التطبيق
 export const SIGN = '\u20C4';
 export const rl = (b, plus = '') => `\u2066${SIGN}\u00a0${plus}${num(b)}\u2069`;
 // الهواتف لا تعرف الرمز خارج التطبيق بعد، فتبقى الكلمة في الرسائل وقارئ الشاشة
 export const rt = b => num(b) + ' ريال';
-export const plain = b => b ? num(b).replace(/,/g, '') : '';
+export const plain = b => b ? num(b).replace(/٬/g, '') : '';
 export const ym = d => d.getFullYear() + '-' + p2(d.getMonth() + 1);
 export const ymd = d => ym(d) + '-' + p2(d.getDate());
 export const now = () => ym(new Date());
@@ -20,7 +22,7 @@ export const mons = k => k === 1 ? 'شهر واحد' : k === 2 ? 'شهران' : 
 export const range = (a, b) => { const r = []; for (let x = a; x <= b; x = add(x, 1)) r.push(x); return r; };
 // يقبل الأرقام العربية واللاتينية، ويعيد البيسات أو null
 export const amt = s => {
-  const v = String(s ?? '').replace(/[٠-٩]/g, c => c.charCodeAt() - 1632).replace(/[۰-۹]/g, c => c.charCodeAt() - 1776).replace(/[٫,،]/g, '.').trim();
+  const v = String(s ?? '').replace(/[٠-٩]/g, c => c.charCodeAt() - 1632).replace(/[۰-۹]/g, c => c.charCodeAt() - 1776).replace(/٬/g, '').replace(/[٫,،]/g, '.').trim();
   const b = Math.round(+v * 1000);
   return /^(\d+\.?\d*|\.\d+)$/.test(v) && b < 1e10 ? b : null;
 };

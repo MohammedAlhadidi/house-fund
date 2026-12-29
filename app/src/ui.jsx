@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, Check, ChevronRight, ChevronLeft } from 'lucide-react';
-import { SIGN, add, mn, now } from './fund.js';
+import { SIGN, add, ar, n, mn, now } from './fund.js';
 
 export function Sheet({ title, onClose, children, wide }) {
   const r = useRef();
@@ -18,12 +18,14 @@ export function Toast({ t, clear }) {
 }
 export const Avatar = ({ name, big, state, id }) => <span className={'av' + (id && !state ? ' c' + [...id].reduce((s, c) => s + c.charCodeAt(), 0) % 6 : '') + (big ? ' big' : '') + (state ? ' ' + state : '')} aria-hidden="true">{[...name][0]}{state === 'ok' && <i><Check /></i>}</span>;
 export const Empty = ({ icon: I, title, children, action, label }) => <div className="empty"><I /><b>{title}</b><p>{children}</p>{action && <button className="btn" onClick={action}>{label}</button>}</div>;
-export const Seg = ({ value, set, items, label }) => <div className="seg" role="group" aria-label={label}>{items.map(([k, t, c]) => <button key={k} aria-pressed={value === k} onClick={() => set(k)}>{t}{c > 0 && <small>{c}</small>}</button>)}</div>;
+export const Seg = ({ value, set, items, label }) => <div className="seg" role="group" aria-label={label}>{items.map(([k, t, c]) => <button key={k} aria-pressed={value === k} onClick={() => set(k)}>{t}{c > 0 && <small>{n(c)}</small>}</button>)}</div>;
 export const Bar = ({ v, of }) => <div className="bar"><i style={{ width: (of ? Math.min(100, 100 * v / of) : 0) + '%' }} /></div>;
 export const MonthNav = ({ mo, set, from }) => <div className="mon"><button className="icon" aria-label="الشهر السابق" disabled={mo <= from} onClick={() => set(add(mo, -1))}><ChevronRight /></button><h2>{mn(mo)}</h2><button className="icon" aria-label="الشهر التالي" disabled={mo >= add(now(), 12)} onClick={() => set(add(mo, 1))}><ChevronLeft /></button></div>;
 export const Field = ({ label, hint, ...p }) => <label className="field"><span>{label}{hint && <small>{hint}</small>}</span>{p.children || <input {...p} />}</label>;
 export const Stepper = ({ v, set, max, text }) => <div className="stepper"><button type="button" aria-label="زيادة" disabled={v >= max} onClick={() => set(v + 1)}>+</button><output>{text}</output><button type="button" aria-label="إنقاص" disabled={v <= 1} onClick={() => set(v - 1)}>−</button></div>;
-export const Money = ({ label, hint, ...p }) => <Field label={label} hint={hint}><span className="money" dir="ltr"><i aria-hidden="true">{SIGN}</i><input inputMode="decimal" autoComplete="off" {...p} /></span></Field>;
+// ما يُكتب في خانة المبلغ يتحول إلى أرقام عربية هندية أثناء الكتابة
+export const arabic = e => { const i = e.target, v = ar(i.value).replace(/[.,،]/g, '٫'), at = i.selectionStart; if (v !== i.value) { i.value = v; i.setSelectionRange(at, at); } };
+export const Money = ({ label, hint, ...p }) => <Field label={label} hint={hint}><span className="money" dir="ltr"><i aria-hidden="true">{SIGN}</i><input inputMode="decimal" autoComplete="off" onInput={arabic} {...p} /></span></Field>;
 export const Months = ({ list, ...p }) => <Field label={p.label} hint={p.hint}><select name={p.name} defaultValue={p.defaultValue} onChange={p.onChange}>{list.map(m => <option key={m} value={m}>{mn(m)}</option>)}</select></Field>;
 // نموذج يمنع الإرسال المكرر ويعرض الخطأ في مكانه
 export function Form({ onSave, label, children, danger }) {
