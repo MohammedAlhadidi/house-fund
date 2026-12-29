@@ -53,6 +53,7 @@ export function CodeLogin() {
 }
 
 const paint = v => { store.set('theme', v); if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme; };
+paint(store.get('theme') || ''); // نسخة محفوظة قديمة من الصفحة قد لا تطبّق الاختيار قبل الفتح
 export function ThemeButton() {
   const sys = matchMedia('(prefers-color-scheme: dark)').matches, [t, set] = useState(() => store.get('theme') || ''), dark = t ? t === 'dark' : sys, to = dark ? 'light' : 'dark';
   return <button className="icon" aria-label={dark ? 'الوضع النهاري' : 'الوضع الليلي'} onClick={() => { paint(to); set(to); }}>{dark ? <Sun /> : <Moon />}</button>;
