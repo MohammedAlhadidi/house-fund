@@ -10,6 +10,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@fontsource/el-messiri": "^6.0.0",
     "@fontsource/ibm-plex-sans-arabic": "^6.0.0",
     "firebase": "^13.5.1",
     "lucide-react": "^1.96.0",

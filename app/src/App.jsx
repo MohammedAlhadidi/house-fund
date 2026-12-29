@@ -2,18 +2,21 @@ import { useEffect, useState } from 'react';
 import { House, Users, ArrowDownUp, Settings, Plus, ArrowDownLeft, ArrowUpRight, Bell, ReceiptText, FileText, Check, Clock, Wallet, LogOut, Share2, Search, CircleUserRound, ChevronRight, ChevronLeft } from 'lucide-react';
 import { useFund, backErr, cleanSlips, refresh, signIn, signInHere, leave, tell, write } from './db.js';
 import { add, amt, dn, key, max, min, mn, mons, n, now, num, plain, range, rl, ymd } from './fund.js';
-import { APP } from './config.js';
+import { APP, FAMILY } from './config.js';
 import { Avatar, Bar, Empty, Field, Form, Money, MonthNav, Months, Seg, Toast } from './ui.jsx';
 import { CodeLogin, HideButton, InstallCard, InstallSection, InstallSheet, NotifSection, ThemeButton, ThemeSection, Report, Skeleton, Trend, installed, useHidden } from './extra.jsx';
 import { AddMenu, BatchSheet, EditMember, EntrySheet, MembersSheet, MessageSheet, PaySheet, Profile, SlipSheet, Rows, invite, payOps, readRows } from './sheets.jsx';
 
 const Logo = () => <svg className="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 23 24 9l16 14M13 21v18h22V21" /><circle cx="24" cy="29" r="5" /></svg>;
 
+// زخرفة نجمة ثمانية خفيفة في الخلفية
+const Pattern = () => <svg className="pattern" aria-hidden="true"><defs><pattern id="star" width="72" height="72" patternUnits="userSpaceOnUse"><path d="M36 14 42.4 20.6h9v9L58 36l-6.6 6.4v9h-9L36 58l-6.4-6.6h-9v-9L14 36l6.6-6.4v-9h9zM36 0v14M36 58v14M0 36h14M58 36h14" /></pattern></defs><rect width="100%" height="100%" fill="url(#star)" /></svg>;
 function Gate({ title, text, children }) { return <main className="gate"><div className="gate-in"><Logo /><h1>{title}</h1><p>{text}</p>{children}</div></main>; }
 function Login() {
   const [err, setErr] = useState(backErr && `لم يكتمل الدخول. حاول مرة أخرى. (${backErr})`), [busy, setBusy] = useState(false);
   const go = async () => { if (installed) { setBusy(true); setTimeout(setBusy, 8000, false); return signInHere(); } setBusy(true); setErr(''); try { await signIn(); } catch (e) { console.error(e.code); setErr(/popup-closed|cancelled/.test(e.code) ? '' : e.code === 'auth/popup-blocked' ? 'منع المتصفح نافذة Google. اسمح بالنوافذ المنبثقة ثم حاول مرة أخرى.' : 'تعذر الدخول. افتح الصفحة في Safari أو Chrome وحاول مرة أخرى.'); } setBusy(false); };
-  return <Gate title={APP} text="صندوق العائلة: الرصيد والمساهمات والمصروفات في مكان واحد."><button className="google" onClick={go} disabled={busy}><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.5 24 9.5z" /><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.8 7.2l7.7 6C44.4 38 47 32 47 24.6z" /><path fill="#FBBC05" d="M10.5 28.6a14.500 14.500 0 0 1 0-9.2l-8-6.200a24 24 0 0 0 0 21.600l8-6.200z" /><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z" /></svg>{busy ? 'جارٍ الدخول…' : 'الدخول بحساب Google'}</button>{err && <p className="err" role="alert">{err}</p>}{installed && <CodeLogin />}<small>الدخول لأفراد العائلة المسجلين فقط.</small></Gate>;
+  return <main className="gate welcome"><Pattern /><div className="gate-in"><div className="emblem"><Logo /></div><p className="kin">عائلة</p><h1>{FAMILY}</h1><div className="orn" aria-hidden="true"><i /></div><p className="app-name">{APP}، صندوق العائلة</p>
+    <ul className="feats"><li><Wallet />الرصيد</li><li><Users />المساهمات</li><li><ReceiptText />المصروفات</li></ul><button className="google" onClick={go} disabled={busy}><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.5 24 9.5z" /><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.8 7.2l7.7 6C44.4 38 47 32 47 24.6z" /><path fill="#FBBC05" d="M10.5 28.6a14.500 14.500 0 0 1 0-9.2l-8-6.200a24 24 0 0 0 0 21.600l8-6.200z" /><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z" /></svg>{busy ? 'جارٍ الدخول…' : 'الدخول بحساب Google'}</button>{err && <p className="err" role="alert">{err}</p>}{installed && <CodeLogin />}<small>الدخول لأفراد العائلة المسجلين فقط</small></div></main>;
 }
 function Setup({ say }) {
   const save = async f => { const name = f.get('name').trim(), amount = amt(f.get('amount')), opening = f.get('opening').trim() ? amt(f.get('opening')) : 0, start = f.get('start');
