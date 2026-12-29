@@ -30,6 +30,8 @@ export const amt = s => {
   const b = Math.round(+v * 1000);
   return /^(\d+\.?\d*|\.\d+)$/.test(v) && b < 1e10 ? b : null;
 };
+// تصنيفات المصروفات. الرمز هو المحفوظ، فلا يُغيَّر
+export const CATS = { fix: 'صيانة', event: 'مناسبات', help: 'مساعدات', bill: 'فواتير', buy: 'مشتريات', other: 'أخرى' };
 const sum = (a, f) => a.reduce((s, x) => s + (+f(x) || 0), 0);
 export const key = (m, mo) => m + '_' + mo;
 
@@ -61,7 +63,7 @@ export function build({ cfg, members, payments, entries, claims, access, seen })
     if (x) { x.c++; x.v += p.amount; x.s = 'مساهمة ' + mons(x.c); }
     else g.set(k, { id: k, c: 1, t: 'pay', member: p.member, d: p.at, b: mem(p.member)?.name || 'فرد محذوف', s: 'مساهمة ' + mn(p.month), v: p.amount });
   }
-  const log = [...g.values(), ...entries.map(e => ({ id: e.id, t: e.kind, entry: e, d: e.date, b: e.title, s: e.kind === 'in' ? 'إيداع إضافي' : 'مصروف', o: e.note, v: e.kind === 'in' ? e.amount : -e.amount }))]
+  const log = [...g.values(), ...entries.map(e => ({ id: e.id, t: e.kind, entry: e, d: e.date, b: e.title, s: e.kind === 'in' ? 'إيداع إضافي' : CATS[e.cat] ? 'مصروف، ' + CATS[e.cat] : 'مصروف', o: e.note, v: e.kind === 'in' ? e.amount : -e.amount }))]
     .sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0)
     .concat(cfg.opening ? [{ id: 'open', t: 'in', d: '', b: 'مبلغ سابق عام', s: 'قبل بداية الصندوق', v: cfg.opening }] : [],
       M.filter(m => m.prev).map(m => ({ id: 'prev' + m.id, t: 'pay', member: m.id, d: '', b: m.name, s: 'مبلغ سابق', v: m.prev })));

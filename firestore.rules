@@ -46,7 +46,7 @@ service cloud.firestore {
     match /entries/{id} {
       allow read: if family();
       allow delete: if admin();
-      allow create, update: if admin() && d().keys().hasOnly(['kind','title','amount','date','note'])
+      allow create, update: if admin() && d().keys().hasOnly(['kind','title','amount','date','note','cat','rc']) && slip() && (!('cat' in d()) || text(d().cat, 20))
         && d().kind in ['in','out'] && name(d().title) && money(d().amount) && day(d().date) && text(d().note, 200);
     }
     // دفعة سجلها أحد الإخوة وتنتظر تأكيد المدير. لا يسجل إلا عن نفسه
@@ -62,6 +62,13 @@ service cloud.firestore {
       allow read, delete: if admin() || (known() && resource.data.member == acc().member);
       allow create: if (admin() || (known() && d().member == acc().member)) && d().keys().hasOnly(['member','img','at'])
         && name(d().member) && text(d().img, 400000) && d().img[0:23] == 'data:image/jpeg;base64,' && d().at == request.time;
+    }
+    // صورة فاتورة المصروف: يضيفها المدير ويراها كل أفراد العائلة، ولا تُعدَّل بعد حفظها
+    match /bills/{id} {
+      allow read: if family();
+      allow delete: if admin();
+      allow create: if admin() && d().keys().hasOnly(['img','at'])
+        && text(d().img, 400000) && d().img[0:23] == 'data:image/jpeg;base64,' && d().at == request.time;
     }
     // آخر دخول: يكتبه كل فرد عن نفسه بوقت الخادم، ولا يراه إلا المدير
     match /seen/{id} {

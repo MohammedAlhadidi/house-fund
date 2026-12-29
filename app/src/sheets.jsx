@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Plus, Users, MessageCircle, Copy, ChevronRight, ChevronLeft, Trash2, ImagePlus, ReceiptText, X } from 'lucide-react';
 import { arabic, Sheet, Form, Field, Money, Months, Avatar, Seg, Stepper } from './ui.jsx';
-import { add, ago, amt, clock, ar, dn, key, max, messages, min, mn, mons, n, now, plain, range, rl, SIGN, ymd } from './fund.js';
+import { CATS, add, ago, amt, clock, ar, dn, key, max, messages, min, mn, mons, n, now, plain, range, rl, SIGN, ymd } from './fund.js';
 import { mailer, newId, readSlip, saveSlip, shrink, stamp, tell, write } from './db.js';
 
 export const MAIL = /^[^@\s,;<>"\/]+@[^@\s,;<>"\/]+\.[^@\s,;<>"\/]+$/;
@@ -15,15 +15,15 @@ export const access = (list, id, email, role) => {
 };
 export const payOps = (member, months, amount, at, rc) => months.map(month => ({ p: 'payments/' + key(member, month), d: { member, month, amount, at, ...(rc && { rc }) } }));
 
-function SlipInput({ img, set }) {
+function SlipInput({ img, set, label = 'صورة الإيصال', hint = 'اختياري، يراها المدير وصاحبها، وتُحذف سنويًا' }) {
   const [err, setErr] = useState('');
   const pick = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; setErr(''); try { set(await shrink(f)); } catch { setErr('لم تُفتح هذه الصورة. اختر لقطة شاشة أو صورة أخرى.'); } };
-  return <div className="field"><span>صورة الإيصال<small>اختياري، يراها المدير وصاحبها، وتُحذف سنويًا</small></span>{img ? <div className="slip"><img src={img} alt="الإيصال المرفق" /><b>أُرفق الإيصال</b><button type="button" className="icon" aria-label="إزالة الصورة" onClick={() => set('')}><X /></button></div>
+  return <div className="field"><span>{label}<small>{hint}</small></span>{img ? <div className="slip"><img src={img} alt="الصورة المرفقة" /><b>أُرفقت الصورة</b><button type="button" className="icon" aria-label="إزالة الصورة" onClick={() => set('')}><X /></button></div>
     : <label className="drop"><ImagePlus />إرفاق صورة<input type="file" accept="image/*" onChange={pick} /></label>}{err && <p className="err" role="alert">{err}</p>}</div>;
 }
-export function SlipSheet({ rc, title, close }) {
-  const [img, setImg] = useState(null); useEffect(() => { readSlip(rc).then(x => setImg(x || ''), () => setImg('')); }, [rc]);
-  return <Sheet title={title || 'صورة الإيصال'} onClose={close}>{img ? <img className="slip-full" src={img} alt="صورة الإيصال" /> : <p className="hint" role="status">{img === null ? 'جارٍ فتح الصورة…' : 'لم تُفتح الصورة. تحقق من الاتصال وحاول مرة أخرى.'}</p>}</Sheet>;
+export function SlipSheet({ rc, title, bill, close }) {
+  const [img, setImg] = useState(null); useEffect(() => { readSlip(rc, bill).then(x => setImg(x || ''), () => setImg('')); }, [rc]);
+  return <Sheet title={title || (bill ? 'صورة الفاتورة' : 'صورة الإيصال')} onClose={close}>{img ? <img className="slip-full" src={img} alt={bill ? 'صورة الفاتورة' : 'صورة الإيصال'} /> : <p className="hint" role="status">{img === null ? 'جارٍ فتح الصورة…' : 'لم تُفتح الصورة. تحقق من الاتصال وحاول مرة أخرى.'}</p>}</Sheet>;
 }
 export function AddMenu({ open, close }) {
   const I = ({ icon: Ic, c, t, s, k }) => <li><button className="row" onClick={() => open(k)}><span className={'av ' + c}><Ic /></span><span><b>{t}</b><small>{s}</small></span></button></li>;
@@ -70,14 +70,22 @@ export function BatchSheet({ F, mo, close, say }) {
     <div className="head"><p className="hint">حدد من استلمت منهم</p><button type="button" className="link" onClick={() => setOn(new Set(all ? [] : un.map(m => m.id)))}>{all ? 'إلغاء التحديد' : 'تحديد الكل'}</button></div>
     <ul className="list">{un.map(m => <li key={m.id}><label className="row"><Avatar id={m.id} name={m.name} /><span><b>{m.name}</b><small>{rl(F.cfg.amount)}</small></span><input type="checkbox" checked={on.has(m.id)} onChange={() => setOn(s => { const x = new Set(s); x.has(m.id) ? x.delete(m.id) : x.add(m.id); return x; })} /></label></li>)}</ul></Form></Sheet>;
 }
-export function EntrySheet({ kind, entry, close, say }) {
-  const k = entry?.kind || kind, out = k === 'out';
+export function EntrySheet({ kind, entry, close, say, open }) {
+  const k = entry?.kind || kind, out = k === 'out', [cat, setCat] = useState(entry?.cat || ''), [img, setImg] = useState(''), [rc, setRc] = useState(entry?.rc || '');
   const save = async f => { const amount = amt(f.get('amount')), title = f.get('title').trim(); if (!amount) return 'اكتب المبلغ، مثل ١٢٫٥٠٠'; if (!title) return 'اكتب وصفًا قصيرًا.';
-    const id = entry?.id || newId(); await write([{ p: 'entries/' + id, d: { kind: k, title, amount, date: f.get('date'), note: f.get('note').trim() } }]); close(); if (!entry) tell({ k: 'entry', id }, 1); say(entry ? 'حُفظ التعديل' : (out ? 'سُجل المصروف: ' : 'سُجل الإيداع: ') + rl(amount), entry ? null : () => write([{ p: 'entries/' + id, x: 1 }])); };
-  const del = async () => { const { id, ...d } = entry; await write([{ p: 'entries/' + id, x: 1 }]); close(); say('حُذفت الحركة', () => write([{ p: 'entries/' + id, d }])); };
+    const id = entry?.id || newId(), pic = img ? await saveSlip('', img, 1) : rc, d = { kind: k, title, amount, date: f.get('date'), note: f.get('note').trim() }, x = { ...(out && cat && { cat }), ...(pic && { rc: pic }) };
+    let lost = img && !pic ? '، لكن صورة الفاتورة لم تُحفظ' : '';
+    try { await write([{ p: 'entries/' + id, d: { ...d, ...x } }]); }
+    // قبل نشر قواعد الحماية الجديدة لا يُقبل التصنيف والصورة، فنحفظ المصروف نفسه ولا نضيّعه
+    catch (e) { if (e?.code !== 'permission-denied' || !(x.cat || x.rc)) throw e; await write([{ p: 'entries/' + id, d }]); lost = '، دون التصنيف والصورة. انشر القواعد الجديدة أولًا'; }
+    if (entry?.rc && entry.rc !== pic && !lost) write([{ p: 'bills/' + entry.rc, x: 1 }]).catch(() => {});
+    close(); if (!entry) tell({ k: 'entry', id }, 1); say((entry ? 'حُفظ التعديل' : (out ? 'سُجل المصروف: ' : 'سُجل الإيداع: ') + rl(amount)) + lost, entry ? null : () => write([{ p: 'entries/' + id, x: 1 }, ...(pic ? [{ p: 'bills/' + pic, x: 1 }] : [])])); };
+  const del = async () => { const { id, ...d } = entry; let back; await write([{ p: 'entries/' + id, x: 1 }]); close(); say('حُذفت الحركة', () => { back = 1; return write([{ p: 'entries/' + id, d }]); }); if (d.rc) setTimeout(() => back || write([{ p: 'bills/' + d.rc, x: 1 }]).catch(() => {}), 9000); };
   return <Sheet title={(entry ? 'تعديل ' : '') + (out ? 'مصروف' : 'إيداع إضافي')} onClose={close}><Form onSave={save} label="حفظ" danger={entry && <button type="button" className="btn ghost red" onClick={del}><Trash2 />حذف</button>}>
     <Money label="المبلغ" name="amount" defaultValue={plain(entry?.amount)} /><Field label="الوصف" name="title" maxLength={80} defaultValue={entry?.title} placeholder={out ? 'مثل: صيانة المكيف' : 'مثل: تبرع'} />
-    <Field label="التاريخ" type="date" name="date" required defaultValue={entry?.date || today()} min="2000-01-01" max={today()} /><Field label="ملاحظة" hint="اختياري" name="note" maxLength={140} defaultValue={entry?.note} /></Form></Sheet>;
+    {out && <div className="field"><span>التصنيف<small>اختياري</small></span><div className="cats" role="group" aria-label="التصنيف">{Object.entries(CATS).map(([c, t]) => <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(cat === c ? '' : c)}>{t}</button>)}</div></div>}
+    <Field label="التاريخ" type="date" name="date" required defaultValue={entry?.date || today()} min="2000-01-01" max={today()} /><Field label="ملاحظة" hint="اختياري" name="note" maxLength={140} defaultValue={entry?.note} />
+    {out && (rc && !img ? <div className="field"><span>صورة الفاتورة</span><div className="two"><button type="button" className="btn ghost" onClick={() => open({ s: 'slip', rc, bill: 1 })}><ReceiptText />عرض الفاتورة</button><button type="button" className="btn ghost" onClick={() => setRc('')}><X />إزالة الصورة</button></div></div> : <SlipInput img={img} set={setImg} label="صورة الفاتورة" hint="اختياري، يراها جميع أفراد العائلة" />)}</Form></Sheet>;
 }
 // صفوف أسماء جديدة: تستخدمها الإضافة والإعداد الأول
 export function Rows({ count = 1 }) {

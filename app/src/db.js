@@ -85,9 +85,9 @@ export async function shrink(file) {
   } finally { URL.revokeObjectURL(u); }
 }
 // تعيد معرّف الإيصال، أو فراغًا إن تعذر حفظه
-export async function saveSlip(member, img) {
+export async function saveSlip(member, img, bill) {
   const id = newId();
-  try { await Promise.race([setDoc(doc(db, 'receipts/' + id), { member, img, at: serverTimestamp() }), new Promise((_, no) => setTimeout(no, 20000, new Error('slow')))]); return id; } catch (e) { console.error('slip', e?.code || e?.message); return ''; }
+  try { await Promise.race([setDoc(doc(db, (bill ? 'bills/' : 'receipts/') + id), { ...(!bill && { member }), img, at: serverTimestamp() }), new Promise((_, no) => setTimeout(no, 20000, new Error('slow')))]); return id; } catch (e) { console.error('slip', e?.code || e?.message); return ''; }
 }
 // في فبراير من كل سنة تُحذف صور السنوات السابقة. شهر يناير مهلة لمراجعتها. الدفعات نفسها لا تُحذف
 export const slipLimit = (d = new Date()) => (d.getFullYear() - (d.getMonth() < 1 ? 1 : 0)) + '-01-01';
@@ -102,7 +102,7 @@ export async function cleanSlips(F) {
   s.docs.forEach(d => { if (!used.has(d.id)) { c.delete(d.ref); n++; } });
   if (n) await c.commit(); if (s.size < 20) try { localStorage.setItem('slips', end); } catch {}
 }
-export const readSlip = async id => (await getDoc(doc(db, 'receipts/' + id))).data()?.img;
+export const readSlip = async (id, bill) => (await getDoc(doc(db, (bill ? 'bills/' : 'receipts/') + id))).data()?.img;
 
 // دون اتصال تعطي Firestore نتيجة فارغة مؤقتة، فلا نصدق الفراغ حتى يؤكده الخادم
 const listen = (ref, ok, bad) => onSnapshot(ref, { includeMetadataChanges: true }, s => { if (!(s.metadata.fromCache && (s.docs ? s.empty : !s.exists()))) ok(s); }, bad);
