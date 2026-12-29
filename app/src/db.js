@@ -108,7 +108,7 @@ export const readSlip = async (id, bill) => (await getDoc(doc(db, (bill ? 'bills
 const listen = (ref, ok, bad) => onSnapshot(ref, { includeMetadataChanges: true }, s => { if (!(s.metadata.fromCache && (s.docs ? s.empty : !s.exists()))) ok(s); }, bad);
 const COLS = ['members', 'payments', 'entries', 'claims'];
 export function useFund() {
-  const [user, setUser] = useState(undefined), [me, setMe] = useState(undefined), [access, setAccess] = useState(undefined), [data, setData] = useState({}), [err, setErr] = useState(''), [slow, setSlow] = useState(false), [seen, setSeen] = useState(null);
+  const [user, setUser] = useState(undefined), [me, setMe] = useState(undefined), [access, setAccess] = useState(undefined), [data, setData] = useState({}), [err, setErr] = useState(''), [slow, setSlow] = useState(false), [seen, setSeen] = useState(null), [news, setNews] = useState(null);
   useEffect(() => test ? setUser(fake ? { email: fake, displayName: '' } : null) : (() => { let off, end; returned.then(() => { if (!end) off = onAuthStateChanged(auth, setUser); }); return () => { end = 1; off?.(); }; })(), []);
   const mail = user?.email?.toLowerCase();
   useEffect(() => { if (mail) return listen(doc(db, 'access', mail), s => setMe(s.exists() ? s.data() : null), e => { console.error(e); setMe(null); }); }, [mail]);
@@ -131,10 +131,11 @@ export function useFund() {
   }, [member]);
   const boss = Array.isArray(access);
   useEffect(() => { if (boss) return listen(collection(db, 'seen'), s => setSeen(Object.fromEntries(s.docs.map(d => [d.id, d.data({ serverTimestamps: 'estimate' }).at?.toMillis() || 0]))), () => setSeen(null)); setSeen(null); }, [boss, mail]);
+  useEffect(() => { if (mail && me !== undefined) return listen(doc(db, 'settings/news'), s => { const d = s.exists() && s.data({ serverTimestamps: 'estimate' }); setNews(d ? { text: d.text, at: d.at.toMillis() } : null); }, () => setNews(null)); }, [mail, me === undefined, role, member]);
   const loaded = access !== undefined && data.cfg !== undefined && COLS.every(c => data[c]);
   // إن طال الفتح نعرض أين توقف بدل شاشة انتظار بلا نهاية
   const step = user === undefined ? 'auth' : !user ? '' : me === undefined ? 'account' : !loaded ? 'data' : '';
   useEffect(() => { setSlow(false); if (step) { const t = setTimeout(setSlow, 9000, true); return () => clearTimeout(t); } }, [step]);
   const F = useMemo(() => loaded && data.cfg ? build({ ...data, access, seen }) : null, [data, access, loaded, seen]);
-  return { user, me: me?.member || null, admin: Array.isArray(access), access: access || [], F, loaded, denied: err === 'denied', stuck: err && err !== 'denied' ? err : slow ? step : '', cfg: data.cfg };
+  return { news, user, me: me?.member || null, admin: Array.isArray(access), access: access || [], F, loaded, denied: err === 'denied', stuck: err && err !== 'denied' ? err : slow ? step : '', cfg: data.cfg };
 }

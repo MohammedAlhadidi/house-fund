@@ -31,6 +31,12 @@ service cloud.firestore {
       allow read: if family();
       allow create, update: if admin() && d().keys().hasOnly(['emails']) && d().emails is list && d().emails.size() <= 20;
     }
+    // إعلان المدير: واحد في كل وقت، يظهر للجميع في الرئيسية
+    match /settings/news {
+      allow read: if family();
+      allow delete: if admin();
+      allow create, update: if admin() && d().keys().hasOnly(['text','at']) && text(d().text, 300) && d().text.size() > 0 && d().at == request.time;
+    }
     match /members/{id} {
       allow read: if family();
       allow delete: if admin();

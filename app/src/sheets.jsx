@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Plus, Users, MessageCircle, Copy, ChevronRight, ChevronLeft, Trash2, ImagePlus, ReceiptText, X } from 'lucide-react';
+import { Megaphone, ArrowDownLeft, ArrowUpRight, Plus, Users, MessageCircle, Copy, ChevronRight, ChevronLeft, Trash2, ImagePlus, ReceiptText, X } from 'lucide-react';
 import { arabic, Sheet, Form, Field, Money, Months, Avatar, Seg, Stepper } from './ui.jsx';
 import { CATS, add, ago, amt, clock, ar, dn, key, max, messages, min, mn, mons, n, now, plain, range, rl, SIGN, ymd } from './fund.js';
 import { mailer, newId, readSlip, saveSlip, shrink, stamp, tell, write } from './db.js';
@@ -27,7 +27,16 @@ export function SlipSheet({ rc, title, bill, close }) {
 }
 export function AddMenu({ open, close }) {
   const I = ({ icon: Ic, c, t, s, k }) => <li><button className="row" onClick={() => open(k)}><span className={'av ' + c}><Ic /></span><span><b>{t}</b><small>{s}</small></span></button></li>;
-  return <Sheet title="ماذا تريد أن تسجل؟" onClose={close}><ul className="list"><I icon={ArrowDownLeft} c="ok" t="مساهمة من فرد" s="شهر واحد أو عدة أشهر" k={{ s: 'pay' }} /><I icon={ArrowUpRight} c="out" t="مصروف" s="مبلغ صُرف من الصندوق" k={{ s: 'entry', kind: 'out' }} /><I icon={Plus} c="ok" t="إيداع إضافي" s="تبرع أو مبلغ من خارج المساهمات" k={{ s: 'entry', kind: 'in' }} /><I icon={Users} c="" t="أفراد جدد" s="إضافة اسم أو أكثر" k={{ s: 'members' }} /></ul></Sheet>;
+  return <Sheet title="ماذا تريد أن تسجل؟" onClose={close}><ul className="list"><I icon={ArrowDownLeft} c="ok" t="مساهمة من فرد" s="شهر واحد أو عدة أشهر" k={{ s: 'pay' }} /><I icon={ArrowUpRight} c="out" t="مصروف" s="مبلغ صُرف من الصندوق" k={{ s: 'entry', kind: 'out' }} /><I icon={Plus} c="ok" t="إيداع إضافي" s="تبرع أو مبلغ من خارج المساهمات" k={{ s: 'entry', kind: 'in' }} /><I icon={Users} c="" t="أفراد جدد" s="إضافة اسم أو أكثر" k={{ s: 'members' }} /><I icon={Megaphone} c="" t="إعلان للعائلة" s="رسالة تظهر للجميع في الرئيسية" k={{ s: 'news' }} /></ul></Sheet>;
+}
+
+// إعلان واحد في كل وقت: الجديد يحل مكان السابق
+export function NewsSheet({ news, close, say }) {
+  const [t, setT] = useState(news?.text || ''), p = 'settings/news', back = () => write([news ? { p, d: { text: news.text, at: stamp() } } : { p, x: 1 }]);
+  const go = async (op, done) => { try { await write([op]); } catch (e) { if (e?.code === 'permission-denied') return 'انشر قواعد الحماية الجديدة أولًا، ثم حاول مرة أخرى.'; throw e; } close(); say(done, back); };
+  const save = async () => { const text = t.trim(); if (!text) return 'اكتب نص الإعلان.'; const r = await go({ p, d: { text, at: stamp() } }, 'نُشر الإعلان للعائلة'); if (r) return r; tell({ k: 'news' }, 1); };
+  return <Sheet title={news ? 'تعديل الإعلان' : 'إعلان للعائلة'} onClose={close}><Form onSave={save} label="نشر الإعلان" danger={news && <button type="button" className="btn ghost red" onClick={() => go({ p, x: 1 }, 'حُذف الإعلان').then(r => r && say(r))}><Trash2 />حذف الإعلان</button>}>
+    <Field label="نص الإعلان" hint={`${n(t.length)} من ${n(300)}`}><textarea rows={5} maxLength={300} value={t} onChange={e => setT(e.target.value)} placeholder="مثل: اجتماع العائلة يوم الجمعة بعد صلاة العصر في بيت الوالد." /></Field><p className="hint">يظهر لكل أفراد العائلة{news ? '، ويحل مكان الإعلان الحالي' : ''}، ويصل إشعار لمن فعّل الإشعارات.</p></Form></Sheet>;
 }
 
 // تسجيل المدير لمساهمة، أو تسجيل الفرد لدفعته هو

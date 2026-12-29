@@ -30,7 +30,10 @@ function fire_(token, path) {
   return r.getResponseCode() === 200 ? JSON.parse(r.getContentText()).fields || {} : null;
 }
 function once_(k) { const c = CacheService.getScriptCache(); if (c.get(k)) return false; c.put(k, '1', 21600); return true; }
-function rial_(b) { return b / 1000 + ' ريال'; }
+// الأرقام العربية الهندية في الرسائل. لا تُستعمل على الروابط والبريد
+function ar_(x) { return String(x).replace(/[0-9]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) + 1584); }); }
+function rial_(b) { return ar_((b / 1000).toFixed(b % 1000 ? 3 : 0)).replace('.', '٫') + ' ريال'; }
+function day_(d) { return ar_(+d.slice(8)) + ' ' + MONTHS_[+d.slice(5, 7) - 1] + ' ' + ar_(d.slice(0, 4)); }
 function notifyClaim_(token, id) {
   if (!/^\w{10,40}$/.test(id)) return false;
   const c = fire_(token, 'claims/' + id), n = fire_(token, 'settings/notify');
@@ -40,7 +43,7 @@ function notifyClaim_(token, id) {
   try { sync_(token); } catch (e) { console.error(e); }
   const who = m.name.stringValue, k = +c.count.integerValue, sum = rial_(k * c.amount.integerValue), note = c.note.stringValue;
   MailApp.sendEmail({ to: to.join(','), name: APP_NAME, subject: 'دفعة جديدة من ' + who + ': ' + sum,
-    body: 'سجّل ' + who + ' أنه دفع ' + sum + (k === 2 ? ' عن شهرين' : k > 2 ? ' عن ' + k + (k < 11 ? ' أشهر' : ' شهرًا') : '') + ' بتاريخ ' + c.at.stringValue + '.' + (note ? '\nملاحظة: ' + note : '') + (c.rc ? '\nأرفق صورة الإيصال، وتراها داخل الصندوق.' : '') + '\n\nافتح الصندوق للتأكيد أو الرفض:\n' + SITE });
+    body: 'سجّل ' + who + ' أنه دفع ' + sum + (k === 2 ? ' عن شهرين' : k > 2 ? ' عن ' + ar_(k) + (k < 11 ? ' أشهر' : ' شهرًا') : '') + ' بتاريخ ' + day_(c.at.stringValue) + '.' + (note ? '\nملاحظة: ' + note : '') + (c.rc ? '\nأرفق صورة الإيصال، وتراها داخل الصندوق.' : '') + '\n\nافتح الصندوق للتأكيد أو الرفض:\n' + SITE });
   pushTo_(function (s) { return to.indexOf(s.mail) >= 0; }, function () { return { title: 'دفعة جديدة من ' + who, body: sum + (c.rc ? '، ومعها صورة الإيصال. ' : '. ') + 'افتح الصندوق للتأكيد أو الرفض.', tag: 'claim-' + id }; });
   return true;
 }
@@ -100,7 +103,7 @@ function pushTo_(want, msg) {
   });
   return n;
 }
-function months_(l) { return l.length === 1 ? 'شهر ' + MONTHS_[+l[0].slice(5) - 1] : l.length === 2 ? 'شهري ' + MONTHS_[+l[0].slice(5) - 1] + ' و' + MONTHS_[+l[1].slice(5) - 1] : l.length + (l.length < 11 ? ' أشهر' : ' شهرًا'); }
+function months_(l) { return l.length === 1 ? 'شهر ' + MONTHS_[+l[0].slice(5) - 1] : l.length === 2 ? 'شهري ' + MONTHS_[+l[0].slice(5) - 1] + ' و' + MONTHS_[+l[1].slice(5) - 1] : ar_(l.length) + (l.length < 11 ? ' أشهر' : ' شهرًا'); }
 /**
  * ما فعله المدير: اعتماد أو رفض دفعة، أو مصروف أو إيداع. لا يُقبل إلا منه، والمبالغ تُقرأ من Firebase.
  * إن تراجع المدير قبل الإرسال فلن توجد الدفعة، ولا يُرسل شيء.
@@ -121,6 +124,11 @@ function event_(token, q) {
   if (q.k === 'reject' && /^\w{10,40}$/.test(q.id) && /^\w{10,40}$/.test(q.member)) {
     if (fire_(token, 'claims/' + q.id) || !once_('r:' + q.id)) return false;
     pushTo_(function (s) { return s.member === q.member; }, function () { return { title: 'لم تُعتمد دفعتك', body: 'راجع مدير الصندوق، ثم سجّلها من جديد إن لزم.', tag: 'reject-' + q.id }; });
+    return true;
+  }
+  if (q.k === 'news') {
+    const x = fire_(token, 'settings/news'), me = mail_(token); if (!x || !x.text || !once_('n:' + x.at.timestampValue)) return false;
+    pushTo_(function (s) { return s.mail !== me; }, function () { return { title: 'إعلان من مدير الصندوق', body: x.text.stringValue, tag: 'news' }; });
     return true;
   }
   if (q.k === 'entry' && /^\w{10,40}$/.test(q.id)) {
@@ -225,5 +233,5 @@ function setup() {
   UrlFetchApp.fetch(SITE, { muteHttpExceptions: true }); vapid_();
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'dailyReminder') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('dailyReminder').timeBased().everyDays(1).atHour(9).inTimezone('Asia/Muscat').create();
-  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), name: APP_NAME, subject: 'الإشعارات جاهزة', body: 'اكتمل تجهيز التذكير الشهري يوم ' + PAY_DAY + '، وإن صادف جمعة أو سبت فيوم الخميس قبله.\n\nبقي نشر الإصدار الجديد.\n' + SITE });
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), name: APP_NAME, subject: 'الإشعارات جاهزة', body: 'اكتمل تجهيز التذكير الشهري يوم ' + ar_(PAY_DAY) + '، وإن صادف جمعة أو سبت فيوم الخميس قبله.\n\nبقي نشر الإصدار الجديد.\n' + SITE });
 }

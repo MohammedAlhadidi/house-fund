@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Copy, Download, Ellipsis, Share, SquarePlus, Check, Printer, Smartphone, X, MessageCircle, Eye, EyeOff, KeyRound, BellRing, BellOff, Sun, Moon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, Ellipsis, Share, SquarePlus, Check, Printer, Smartphone, X, MessageCircle, Eye, EyeOff, KeyRound, BellRing, BellOff, Sun, Moon, Megaphone, Pencil } from 'lucide-react';
 import { FAMILY } from './config.js';
-import { CATS, add, ar, n, max, min, mn, now, num, range, rl, rt, SIGN } from './fund.js';
+import { CATS, add, ago, clock, ar, n, max, min, mn, now, num, range, rl, rt, SIGN } from './fund.js';
 import { Avatar, Seg, Sheet } from './ui.jsx';
 import { appCode, canPush, codeIn, disablePush, enablePush, pushOn } from './db.js';
 
@@ -69,6 +69,11 @@ export function ThemeButton() {
 export function ThemeSection() {
   const t = useLook();
   return <section className="card"><h2>المظهر</h2><Seg label="المظهر" value={t} set={paint} items={[['', 'تلقائي'], ['light', 'نهاري'], ['dark', 'ليلي']]} /><p className="hint">{t ? 'يبقى هكذا على هذا الهاتف.' : 'يتبع إعداد هاتفك.'}</p></section>;
+}
+// يخفيه الفرد من هاتفه فقط، ويعود الظهور مع كل إعلان جديد
+export function NewsCard({ news, admin, open }) {
+  const [off, setOff] = useState(() => +store.get('news') || 0); if (!news || (!admin && off >= news.at)) return null;
+  return <section className="card news"><span className="av"><Megaphone /></span><div><h2>إعلان من المدير</h2><p dir="auto">{news.text}</p><small>{ago(news.at)}، {clock(news.at)}</small></div>{admin ? <button className="icon" aria-label="تعديل الإعلان" onClick={() => open({ s: 'news' })}><Pencil /></button> : <button className="icon" aria-label="إخفاء الإعلان" onClick={() => { store.set('news', news.at); setOff(news.at); }}><X /></button>}</section>;
 }
 export const useHidden = () => { const [h, set] = useState(() => store.get('hide') === '1'); return [h, () => { store.set('hide', h ? '0' : '1'); set(!h); }]; };
 export const HideButton = ({ h, flip }) => <button className="icon" aria-label={h ? 'إظهار المبالغ' : 'إخفاء المبالغ'} onClick={flip}>{h ? <EyeOff /> : <Eye />}</button>;

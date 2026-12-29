@@ -4,8 +4,8 @@ import { useFund, backErr, cleanSlips, refresh, signInHere, leave, tell, write }
 import { add, ago, amt, ar, days, dn, key, max, min, mn, mons, n, now, num, plain, range, rl, rt, ymd } from './fund.js';
 import { APP, FAMILY } from './config.js';
 import { Avatar, Bar, Empty, Field, Form, Money, MonthNav, Months, Seg, Toast } from './ui.jsx';
-import { CodeLogin, HideButton, InstallCard, InstallSection, InstallSheet, NotifSection, ThemeButton, ThemeSection, Report, Skeleton, Trend, installed, useHidden } from './extra.jsx';
-import { AddMenu, BatchSheet, EditMember, EntrySheet, MembersSheet, MessageSheet, PaySheet, Profile, SlipSheet, Rows, invite, payOps, readRows } from './sheets.jsx';
+import { CodeLogin, NewsCard, HideButton, InstallCard, InstallSection, InstallSheet, NotifSection, ThemeButton, ThemeSection, Report, Skeleton, Trend, installed, useHidden } from './extra.jsx';
+import { AddMenu, NewsSheet, BatchSheet, EditMember, EntrySheet, MembersSheet, MessageSheet, PaySheet, Profile, SlipSheet, Rows, invite, payOps, readRows } from './sheets.jsx';
 
 const Logo = () => <svg className="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 23 24 9l16 14M13 21v18h22V21" /><circle cx="24" cy="29" r="5" /></svg>;
 
@@ -41,11 +41,12 @@ function NoMonth({ F, mo, admin, act, open }) {
   return <Empty icon={Users} title={'لا مساهمات في ' + mn(mo)} action={admin && f && mo <= now() && (() => act.early(mo, f))} label={'البدء من ' + mn(mo)}>{f ? `تبدأ المساهمات في ${mn(f)}.` : 'لا يوجد مشاركون في هذا الشهر.'}</Empty>;
 }
 
-function Home({ F, mo, admin, me, act, open, go, user, say }) {
+function Home({ news, F, mo, admin, me, act, open, go, user, say }) {
   const [hid, flip] = useHidden(), H = x => hid ? '••••' : x, nm = me ? F.mem(me)?.name : user.displayName?.split(' ')[0];
   const { l, paid, un, got, exp } = F.month(mo), mine = me && F.mem(me), owe = mine ? F.owed(mine, add(now(), 1)) : [], wait = mine && F.waiting(me, F.firstDue(mine)) || F.C.find(c => c.member === me), g = F.cfg.goal, active = F.M.filter(m => !m.left || m.left > now()).sort((a, b) => b.seen - a.seen || a.order - b.order), live = active.filter(m => m.seen && days(m.seen) <= 30).length;
   return <main className="page home"><section className="hero"><div className="hbar"><Logo /><div><b>{APP}</b><span>{nm ? 'أهلًا ' + nm : 'أهلًا بك'}</span></div>{admin && F.C.length > 0 && <a className="bell" href="#claims" onClick={e => { e.preventDefault(); document.getElementById('claims')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} aria-label={`بانتظار تأكيدك: ${n(F.C.length)}`}><Bell /><em>{n(F.C.length)}</em></a>}<ThemeButton /><HideButton h={hid} flip={flip} /></div><div className="bal"><p>رصيد {F.cfg.name}</p><h1>{hid ? '••••' : rl(F.bal)}</h1></div>{!hid && <Trend F={F} />}<dl><div><dt><ArrowDownLeft />الداخل</dt><dd>{H(rl(F.tin))}</dd></div><div><dt><ArrowUpRight />المصروف</dt><dd>{H(rl(F.tout))}</dd></div></dl></section>
     <div className="cols"><div>
+      <NewsCard {...{ news, admin, open }} />
       {mine && !mine.left && <section className="card mine"><span className={'av big ' + (wait ? '' : owe.length ? 'late' : 'ok')}>{wait ? <Clock /> : owe.length ? <Wallet /> : <Check />}</span><div><h2>{wait ? 'دفعتك بانتظار التأكيد' : owe.length ? `باقٍ عليك ${rl(owe.length * F.cfg.amount)}` : 'لا شيء باقٍ عليك'}</h2><p>{wait ? `${rl(wait.amount * wait.count)}، دُفع ${dn(wait.at)}` : owe.length ? owe.length < 4 ? owe.map(x => mn(x)).join('، ') : mons(owe.length) : `دفعت حتى الآن ${rl(F.total(me))}`}</p></div><button className="btn sm" onClick={() => open({ s: 'pay', claim: true, member: me })}>دفعت</button></section>}
       {admin && <nav className="quick" aria-label="إجراءات سريعة"><button onClick={() => open({ s: 'pay' })} disabled={!F.M.length}><i><ArrowDownLeft /></i>مساهمة</button><button onClick={() => open({ s: 'entry', kind: 'out' })}><i><ArrowUpRight /></i>مصروف</button><button onClick={() => open({ s: 'msg', kind: 'remind' })}><i><Bell /></i>تذكير</button><button onClick={() => open({ s: 'msg', kind: 'report' })}><i><FileText /></i>كشف</button></nav>}
       <Claims {...{ F, admin, me, act, open }} /><InstallCard open={open} say={say} />
@@ -108,10 +109,10 @@ export default function App() {
     drop: (c, t, no) => safe(async () => { await write([{ p: 'claims/' + c.id, x: 1 }, ...(c.rc ? [{ p: 'receipts/' + c.rc, x: 1 }] : [])]); if (no) tell({ k: 'reject', id: c.id, member: c.member }); }, t),
     early: (x, f) => { const l = F.M.filter(m => m.from === f && !m.left), w = from => write(l.map(m => ({ p: 'members/' + m.id, m: 1, d: { from } }))); setMo(x); safe(() => w(x), 'تبدأ المساهمات من ' + mn(x), () => w(f)); },
   };
-  const P = { F, mo, setMo, admin, me, act, open: setSheet, go, say, user, close, list: access }, k = sheet && sheet.s, tabs = [['home', 'الرئيسية', House], ['people', 'الأفراد', Users], ['log', 'الحركات', ArrowDownUp], ['set', admin ? 'الإعدادات' : 'حسابي', admin ? Settings : CircleUserRound]];
+  const P = { F, mo, setMo, admin, me, act, open: setSheet, go, say, user, close, list: access, news: S.news }, k = sheet && sheet.s, tabs = [['home', 'الرئيسية', House], ['people', 'الأفراد', Users], ['log', 'الحركات', ArrowDownUp], ['set', admin ? 'الإعدادات' : 'حسابي', admin ? Settings : CircleUserRound]];
   const T = ([id, t, I]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}><I />{t}{id === 'home' && admin && F.C.length > 0 && <em>{n(F.C.length)}</em>}</button>;
   const plus = (admin || me) && <button className="plus" aria-label={admin ? 'تسجيل حركة جديدة' : 'دفعت مساهمتي'} onClick={() => setSheet(admin ? { s: 'add' } : { s: 'pay', claim: true, member: me })}><Plus /><span>{admin ? 'تسجيل حركة' : 'دفعت مساهمتي'}</span></button>;
   return shell(<div className="app"><aside><div className="brand"><Logo /><b>{APP}</b></div><nav aria-label="التنقل">{tabs.slice(0, 2).map(T)}{plus}{tabs.slice(2).map(T)}</nav></aside>
     {tab === 'home' ? <Home {...P} /> : tab === 'people' ? <People {...P} /> : tab === 'log' ? <Log {...P} /> : <Account {...P} />}
-    {k === 'slip' && <SlipSheet {...P} {...sheet} />}{k === 'install' && <InstallSheet {...P} />}{k === 'add' && <AddMenu {...P} />}{k === 'pay' && F.M.length > 0 && <PaySheet key={JSON.stringify(sheet)} {...P} {...sheet} />}{k === 'batch' && <BatchSheet {...P} />}{k === 'entry' && <EntrySheet {...P} {...sheet} />}{k === 'members' && <MembersSheet {...P} />}{k === 'edit' && F.mem(sheet.id) && <EditMember {...P} id={sheet.id} />}{k === 'profile' && F.mem(sheet.id) && <Profile {...P} id={sheet.id} />}{k === 'msg' && <MessageSheet {...P} {...sheet} />}</div>);
+    {k === 'slip' && <SlipSheet {...P} {...sheet} />}{k === 'install' && <InstallSheet {...P} />}{k === 'news' && <NewsSheet {...P} />}{k === 'add' && <AddMenu {...P} />}{k === 'pay' && F.M.length > 0 && <PaySheet key={JSON.stringify(sheet)} {...P} {...sheet} />}{k === 'batch' && <BatchSheet {...P} />}{k === 'entry' && <EntrySheet {...P} {...sheet} />}{k === 'members' && <MembersSheet {...P} />}{k === 'edit' && F.mem(sheet.id) && <EditMember {...P} id={sheet.id} />}{k === 'profile' && F.mem(sheet.id) && <Profile {...P} id={sheet.id} />}{k === 'msg' && <MessageSheet {...P} {...sheet} />}</div>);
 }
