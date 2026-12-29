@@ -53,15 +53,22 @@ export function CodeLogin() {
   return <div className="code"><p>افتح الصندوق في Safari، ثم الإعدادات أو حسابي، وأنشئ رمز دخول وانسخه.</p><input dir="ltr" value={t} onChange={e => { setT(e.target.value); if (e.target.value.length > 300) go(e.target.value); }} placeholder="الصق الرمز هنا" aria-label="رمز الدخول" autoComplete="off" />{err && <p className="err" role="alert">{err}</p>}</div>;
 }
 
-const paint = v => { store.set('theme', v); if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme; };
-paint(store.get('theme') || ''); // نسخة محفوظة قديمة من الصفحة قد لا تطبّق الاختيار قبل الفتح
+// اختيار المستخدم '' أو light أو dark. الصفحة نفسها تحمل دائمًا اللون الفعلي، فلا يعتمد شيء على إعداد الهاتف بعد الاختيار
+const night = matchMedia('(prefers-color-scheme: dark)');
+const choice = () => { const t = store.get('theme'); return t === 'light' || t === 'dark' ? t : ''; };
+const shade = () => { document.documentElement.dataset.theme = choice() || (night.matches ? 'dark' : 'light'); };
+const looks = new Set();
+const redo = () => { shade(); looks.forEach(f => f(choice())); };
+const paint = v => { store.set('theme', v); redo(); };
+shade(); night.addEventListener('change', redo); addEventListener('pageshow', redo); addEventListener('storage', redo);
+const useLook = () => { const [t, set] = useState(choice), [, turn] = useState(); useEffect(() => { const f = v => { set(v); turn({}); }; looks.add(f); return () => looks.delete(f); }, []); return t; };
 export function ThemeButton() {
-  const sys = matchMedia('(prefers-color-scheme: dark)').matches, [t, set] = useState(() => store.get('theme') || ''), dark = t ? t === 'dark' : sys, to = dark ? 'light' : 'dark';
-  return <button className="icon" aria-label={dark ? 'الوضع النهاري' : 'الوضع الليلي'} onClick={() => { paint(to); set(to); }}>{dark ? <Sun /> : <Moon />}</button>;
+  const t = useLook(), dark = t ? t === 'dark' : night.matches, to = dark ? 'light' : 'dark';
+  return <button className="icon" aria-label={dark ? 'الوضع النهاري' : 'الوضع الليلي'} onClick={() => paint(to)}>{dark ? <Sun /> : <Moon />}</button>;
 }
 export function ThemeSection() {
-  const [t, set] = useState(() => store.get('theme') || '');
-  return <section className="card"><h2>المظهر</h2><Seg label="المظهر" value={t} set={v => { set(v); paint(v); }} items={[['', 'تلقائي'], ['light', 'نهاري'], ['dark', 'ليلي']]} /><p className="hint">{t ? 'يبقى هكذا على هذا الهاتف.' : 'يتبع إعداد هاتفك.'}</p></section>;
+  const t = useLook();
+  return <section className="card"><h2>المظهر</h2><Seg label="المظهر" value={t} set={paint} items={[['', 'تلقائي'], ['light', 'نهاري'], ['dark', 'ليلي']]} /><p className="hint">{t ? 'يبقى هكذا على هذا الهاتف.' : 'يتبع إعداد هاتفك.'}</p></section>;
 }
 export const useHidden = () => { const [h, set] = useState(() => store.get('hide') === '1'); return [h, () => { store.set('hide', h ? '0' : '1'); set(!h); }]; };
 export const HideButton = ({ h, flip }) => <button className="icon" aria-label={h ? 'إظهار المبالغ' : 'إخفاء المبالغ'} onClick={flip}>{h ? <EyeOff /> : <Eye />}</button>;
