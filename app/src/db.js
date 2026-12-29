@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { initializeAuth, browserLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, reauthenticateWithPopup, signInWithCredential, signOut } from 'firebase/auth';
+import { initializeAuth, browserLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider, onAuthStateChanged, reauthenticateWithPopup, signInWithCredential, signOut } from 'firebase/auth';
 import { initializeFirestore, connectFirestoreEmulator, collection, doc, onSnapshot, getDoc, getDocs, setDoc, deleteField, query, where, limit, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { useEffect, useMemo, useState } from 'react';
 import { build } from './fund.js';
@@ -13,8 +13,7 @@ const auth = test ? null : initializeAuth(app, { persistence: browserLocalPersis
 if (auth) auth.languageCode = 'ar';
 
 export const newId = () => doc(collection(db, 'x')).id;
-export const signIn = () => { const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return signInWithPopup(auth, p, browserPopupRedirectResolver); };
-// تطبيق الشاشة لا يفتح نوافذ منبثقة: ننتقل إلى Google في الصفحة نفسها ثم نعود ومعنا رمز مؤقت
+// النوافذ المنبثقة تتعطل في Safari وتطبيق الشاشة: ننتقل إلى Google في الصفحة نفسها ثم نعود ومعنا رمز مؤقت
 export const signInHere = () => {
   const state = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
   localStorage.setItem('oauth', state);
